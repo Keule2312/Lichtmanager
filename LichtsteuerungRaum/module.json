@@ -1,0 +1,14 @@
+{
+    "id": "{0D089115-FA15-4943-B05B-2489A814FFE0}",
+    "name": "LichtsteuerungRaum",
+    "type": 3,
+    "vendor": "Lichtmanager",
+    "aliases": [
+        "Lichtsteuerung Raum"
+    ],
+    "url": "https://github.com/Keule2312/Lichtmanager",
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "LSR"
+}

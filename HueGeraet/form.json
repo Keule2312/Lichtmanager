@@ -1,0 +1,21 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "caption": "Device of the Hue bridge (lamp, switch or sensor). Created and kept up to date by the light control – please do not change."
+        }
+    ],
+    "actions": [],
+    "status": [
+        {
+            "code": 102,
+            "icon": "active",
+            "caption": "Linked to a device of the Hue bridge."
+        },
+        {
+            "code": 104,
+            "icon": "inactive",
+            "caption": "No device of the Hue bridge assigned."
+        }
+    ]
+}

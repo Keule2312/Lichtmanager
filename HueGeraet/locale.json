@@ -1,0 +1,14 @@
+{
+    "translations": {
+        "de": {
+            "ID in the Hue bridge": "Kennung in der Hue-Bridge",
+            "Variables": "Variablen",
+            "The light control instance is missing.": "Die Instanz „Lichtsteuerung“ fehlt.",
+            "Device of the Hue bridge (lamp, switch or sensor). Created and kept up to date by the light control – please do not change.": "Gerät der Hue-Bridge (Lampe, Schalter oder Melder). Wird von der Lichtsteuerung angelegt und gepflegt – bitte nicht ändern.",
+            "Linked to a device of the Hue bridge.": "Mit einem Gerät der Hue-Bridge verbunden.",
+            "No device of the Hue bridge assigned.": "Kein Gerät der Hue-Bridge zugeordnet.",
+            "Information from the Hue bridge": "Angaben der Hue-Bridge",
+            "Hue bridge not reachable": "Hue-Bridge nicht erreichbar"
+        }
+    }
+}

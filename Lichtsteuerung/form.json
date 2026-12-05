@@ -1,0 +1,96 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "caption": "Light control: scenes, rooms, automation, switches and the web interface. Everything is stored in this instance."
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Settings (formerly script \"Konfiguration\")",
+            "items": [
+                {
+                    "type": "CheckBox",
+                    "name": "HueFarbkorrektur",
+                    "caption": "Hue colour correction (sRGB ↔ Hue)"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "HueErreichbarkeit",
+                    "caption": "Ask the Hue bridge which lamps are unreachable"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "HueBridgeSzenen",
+                    "caption": "Scenes as bridge scenes (all Hue lamps of a room at once)"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "HueNamen",
+                    "caption": "Rename the \"Hue device\" instances when the name changes in the Hue app"
+                },
+                {
+                    "type": "List",
+                    "name": "OhneHausszenen",
+                    "caption": "Rooms without house scenes",
+                    "add": true,
+                    "delete": true,
+                    "rowCount": 4,
+                    "columns": [
+                        {
+                            "caption": "Room",
+                            "name": "Raum",
+                            "width": "auto",
+                            "add": 0,
+                            "edit": {
+                                "type": "Select",
+                                "options": []
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "List",
+                    "name": "GoveeNeutral",
+                    "caption": "Govee: neutral scene (ends effects for white light)",
+                    "add": true,
+                    "delete": true,
+                    "rowCount": 4,
+                    "columns": [
+                        {
+                            "caption": "Lamp",
+                            "name": "Lampe",
+                            "width": "200px",
+                            "add": 0,
+                            "edit": {
+                                "type": "Select",
+                                "options": []
+                            }
+                        },
+                        {
+                            "caption": "Scene name",
+                            "name": "Szene",
+                            "width": "auto",
+                            "add": "",
+                            "edit": {
+                                "type": "ValidationTextBox"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "actions": [],
+    "status": [
+        {
+            "code": 102,
+            "icon": "active",
+            "caption": "Running."
+        },
+        {
+            "code": 201,
+            "icon": "error",
+            "caption": "Not ready – please apply the changes once more."
+        }
+    ]
+}

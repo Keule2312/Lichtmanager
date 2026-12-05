@@ -1,0 +1,18 @@
+{
+    "id": "{DCC97C77-FEB7-4E28-8FF4-C516062CA651}",
+    "name": "Lichtsteuerung",
+    "type": 3,
+    "vendor": "Lichtmanager",
+    "aliases": [
+        "Lichtsteuerung"
+    ],
+    "url": "https://github.com/Keule2312/Lichtmanager",
+    "parentRequirements": [
+        "{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}"
+    ],
+    "childRequirements": [],
+    "implemented": [
+        "{5A709184-B602-D394-227F-207611A33BDF}"
+    ],
+    "prefix": "LS"
+}

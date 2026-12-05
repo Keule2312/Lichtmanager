@@ -1,0 +1,30 @@
+{
+    "translations": {
+        "de": {
+            "Event stream": "Eventstream",
+            "Settings (formerly script \"Konfiguration\")": "Einstellungen (früher Skript „Konfiguration“)",
+            "Hue colour correction (sRGB ↔ Hue)": "Hue-Farbkorrektur (sRGB ↔ Hue)",
+            "Ask the Hue bridge which lamps are unreachable": "Hue-Bridge nach Lampen ohne Verbindung fragen",
+            "Scenes as bridge scenes (all Hue lamps of a room at once)": "Szenen als Bridge-Szenen (alle Hue-Lampen eines Raums gleichzeitig)",
+            "Rooms without house scenes": "Räume ohne Hausszenen",
+            "Room": "Raum",
+            "Govee: neutral scene (ends effects for white light)": "Govee: neutrale Szene (beendet Effekte für Weißlicht)",
+            "Lamp": "Lampe",
+            "Scene name": "Name der Szene",
+            "Light control: scenes, rooms, automation, switches and the web interface. Everything is stored in this instance.": "Lichtsteuerung: Szenen, Räume, Automatik, Schalter und die Oberfläche. Alles ist in dieser Instanz gespeichert.",
+            "Running.": "Läuft.",
+            "Not ready – see status.": "Nicht bereit – siehe Status.",
+            "Hue bridge": "Hue-Bridge",
+            "paired": "gekoppelt",
+            "not paired yet – open the web interface: Administration › Hue bridge › Connection": "noch nicht gekoppelt – Oberfläche öffnen: Verwaltung › Hue-Bridge › Verbindung",
+            "receiving": "empfängt",
+            "connected, nothing received yet": "verbunden, noch nichts empfangen",
+            "Web interface": "Oberfläche",
+            "Light": "Licht",
+            "Not ready – please apply the changes once more.": "Nicht bereit – bitte „Änderungen übernehmen“ noch einmal klicken.",
+            "Rename the \"Hue device\" instances when the name changes in the Hue app": "Instanzen „Hue Gerät“ umbenennen, wenn sich der Name in der Hue-App ändert",
+            "not set up yet – after pairing: web interface › Administration › Hue bridge › Connection › Create event stream": "noch nicht eingerichtet – nach dem Koppeln: Oberfläche › Verwaltung › Hue-Bridge › Verbindung › Eventstream anlegen",
+            "deactivated – button presses and motion are not received": "deaktiviert – Tastendrücke und Bewegung kommen nicht an"
+        }
+    }
+}

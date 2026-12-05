@@ -1,0 +1,23 @@
+{
+    "translations": {
+        "de": {
+            "Room tile of the light control: put this instance into the tile visualization. The tile shows more the bigger it is; full screen shows all lamps.": "Raumkachel der Lichtsteuerung: Diese Instanz in die Kachel-Visualisierung legen. Je größer die Kachel, desto mehr zeigt sie; im Vollbild alle Lampen.",
+            "Room": "Raum",
+            "Ready – the tile shows the room.": "Bereit – die Kachel zeigt den Raum.",
+            "Please choose a room.": "Bitte einen Raum wählen.",
+            "The light control instance is missing.": "Die Instanz „Lichtsteuerung“ fehlt.",
+            "Light": "Licht",
+            "Brightness": "Helligkeit",
+            "Visit": "Besuch",
+            "Scene": "Szene",
+            "Off": "Aus",
+            "Custom": "Eigene Einstellung",
+            "Show diagnostic line in the tile": "Diagnose-Zeile in der Kachel zeigen",
+            "Last update": "Letzte Aktualisierung",
+            "watched variables": "beobachtete Variablen",
+            "The light control instance is missing or not ready yet – the next attempt follows automatically.": "Die Instanz „Lichtsteuerung“ fehlt oder ist noch nicht bereit – neuer Versuch folgt von selbst.",
+            "Room not found – the next attempt follows automatically.": "Raum nicht gefunden – neuer Versuch folgt von selbst.",
+            "Last error": "Letzter Fehler"
+        }
+    }
+}

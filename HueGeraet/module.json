@@ -1,0 +1,14 @@
+{
+    "id": "{A907ED51-9261-4A46-98C3-0C3A58A5BE9E}",
+    "name": "HueGeraet",
+    "type": 3,
+    "vendor": "Lichtmanager",
+    "aliases": [
+        "Hue Gerät"
+    ],
+    "url": "https://github.com/Keule2312/Lichtmanager",
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "LSHL"
+}

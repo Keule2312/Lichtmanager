@@ -1,0 +1,42 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "caption": "Room tile of the light control: put this instance into the tile visualization. The tile shows more the bigger it is; full screen shows all lamps."
+        },
+        {
+            "type": "Select",
+            "name": "Raum",
+            "caption": "Room",
+            "options": []
+        },
+        {
+            "type": "CheckBox",
+            "name": "Diagnose",
+            "caption": "Show diagnostic line in the tile"
+        }
+    ],
+    "actions": [],
+    "status": [
+        {
+            "code": 102,
+            "icon": "active",
+            "caption": "Ready – the tile shows the room."
+        },
+        {
+            "code": 104,
+            "icon": "inactive",
+            "caption": "Please choose a room."
+        },
+        {
+            "code": 201,
+            "icon": "error",
+            "caption": "The light control instance is missing or not ready yet – the next attempt follows automatically."
+        },
+        {
+            "code": 202,
+            "icon": "error",
+            "caption": "Room not found – the next attempt follows automatically."
+        }
+    ]
+}
