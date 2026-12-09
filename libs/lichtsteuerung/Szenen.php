@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – Szenen v44 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Szenen v45 (Bibliothek des Moduls IPSLight)
+// v45: Lampen-Eintrag einer Hue-Gruppe ohne Instanz nicht als „weg“ werten, auch nicht bei neu vergebener ID (LA_eigeneGruppe)
 // v44: Bridge-Szenen-Abruf nimmt den Übergang über LA_uebergangMs (für einen Lauf abschaltbar, Melder schaltet hart aus)
 // v43: nur noch Modul und Ablage „Struktur“ – Objektbaum-Betrieb (Kategorien/Links unter „Räume“/„Gruppen“), Hue-Modul (Lampentypen,
 //      PHUE_*, „Räume umstellen“ LS_HueUmzug) und Skript-Einbindung entfernt.
@@ -1642,6 +1643,7 @@ function SZ_sSortiert(array $eintraege): array
 function SZ_sLampenEintrag(int $nr, array $l): ?array
 {
     $z = (int)($l['z'] ?? 0);
+    if (function_exists('LA_eigeneGruppe') && LA_eigeneGruppe($z)) return ['id' => $nr, 'name' => (string)($l['n'] ?? ''), 'sys' => 'Hue'];   // v45
     if ($z <= 0 || !IPS_ObjectExists($z)) return ['id' => $nr, 'name' => (string)($l['n'] ?? ''), 'sys' => '', 'weg' => true];
     $sys = IPS_GetObject($z)['ObjectType'] === 2 ? LA_system(IPS_GetParent($z)) : LA_system($z);
     return ['id' => $nr, 'name' => (string)($l['n'] ?? ''), 'sys' => $sys];

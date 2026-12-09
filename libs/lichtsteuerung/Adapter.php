@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – Adapter v36 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Adapter v37 (Bibliothek des Moduls IPSLight)
+// v37: Hue-Gruppen (Nummer = alte, gelöschte Instanz-ID) gehen vor dem Objektbaum – IP-Symcon vergibt freie IDs neu (beim Nutzer: Ems-Esp-Instanz), vorher Name/Variablen der fremden Instanz.
 // v36: „Aktiv“ des SSE Client nur beim Anlegen per Knopf setzen, nie danach (Forum: keinen geschlossenen Socket öffnen); Status meldet „deaktiviert“.
 // v35: Store-Regeln – kein IPS_LogMessage mehr (Meldungsfenster nur über den Dienst „log“ der Kern-Instanz); Eventstream nur noch per Knopf anlegen
 //      (Licht_EventstreamAnlegen), Soll-Einstellungen in LA_eventstreamSoll (auch GetConfigurationForParent), IPS_SetProperty nur noch als begründete Ausnahme.
@@ -256,13 +257,20 @@ function LA_strukturCache(bool $neu = false): array
 function LA_name(int $id): string
 {
     if ($e = LA_strukturEintrag($id)) return (string)($e['n'] ?? '');
-    if (IPS_ObjectExists($id)) return IPS_GetName($id);
-    $g = LA_eigen($id);                                                   // Hue-Gruppe ohne Instanz
-    return $g ? (string)($g['n'] ?? 'Hue-Gruppe') : (string)$id;
+    if ($g = LA_eigeneGruppe($id)) return (string)($g['n'] ?? 'Hue-Gruppe');   // v37: vor dem Objektbaum (ID evtl. neu vergeben)
+    return IPS_ObjectExists($id) ? IPS_GetName($id) : (string)$id;
+}
+// v37: Hue-Gruppe ohne Instanz. Ihre Nummer ist oft die ID der früheren (gelöschten) Gruppen-Instanz – IP-Symcon vergibt freie IDs
+// neu, unter derselben Nummer kann also ein fremdes Objekt liegen. Darum bei Nummern IMMER zuerst hier fragen, dann im Objektbaum.
+function LA_eigeneGruppe(int $id): ?array
+{
+    $e = $id > 0 ? LA_eigen($id) : null;
+    return ($e && $e['art'] === 'gruppe') ? $e : null;
 }
 function LA_pos(int $id): int
 {
     if ($e = LA_strukturEintrag($id)) return (int)($e['p'] ?? 0);
+    if (LA_eigeneGruppe($id)) return 0;
     return IPS_ObjectExists($id) ? (int)IPS_GetObject($id)['ObjectPosition'] : 0;
 }
 // Gerät hinter einer Lampe der Lichtsteuerung (Link-Ziel bzw. Struktur „z“)
@@ -274,6 +282,7 @@ function LA_ziel(int $lampe): int
 function LA_eltern(int $id): int
 {
     if ($e = LA_strukturEintrag($id)) return (int)($e['art'] === 'l' ? ($e['r'] ?? 0) : ($e['art'] === 'r' ? ($e['b'] ?? 0) : 0));
+    if (LA_eigeneGruppe($id)) return 0;
     return IPS_ObjectExists($id) ? IPS_GetParent($id) : 0;
 }
 // Katalog, Raum-Gruppen und Haus-Gruppe aus der Struktur
@@ -312,7 +321,7 @@ function Licht_HausGruppe(): int    { return LA_daten()['haus']; }    // Hue-Gru
 function LA_lampe(int $link, int $ziel, array $pfad): array
 {
     $vars = [];
-    if (!IPS_ObjectExists($ziel) && ($e = LA_eigen($ziel)) && $e['art'] === 'gruppe') {   // v28: Hue-Gruppe ohne Instanz (nur über die Bridge)
+    if ($e = LA_eigeneGruppe($ziel)) {                                    // v28: Hue-Gruppe ohne Instanz (nur über die Bridge); v37: auch wenn die ID neu vergeben ist
         $caps = array_values(array_intersect_key(['on' => 'schalten', 'bri' => 'dimmen', 'ct' => 'weißton', 'farbe' => 'farbe'], array_flip((array)($e['c'] ?? ['on']))));
         return ['id' => $link, 'name' => $link ? LA_name($link) : (string)($e['n'] ?? 'Hue-Gruppe'), 'ziel' => $ziel, 'typ' => 'geraet', 'sys' => 'Hue',
                 'raum' => $pfad ? end($pfad) : 0, 'bereich' => $pfad[0] ?? 0, 'vars' => [], 'caps' => $caps];

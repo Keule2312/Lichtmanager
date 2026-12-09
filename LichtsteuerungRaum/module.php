@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// IPSLight – Lichtsteuerung Raum v12 (v12: Kern gilt erst als da, wenn seine Ablage bereit ist (nach einem Update kurz nicht) – sonst
+// IPSLight – Lichtsteuerung Raum v13 (v13: Kinder einer Hue-Gruppe ohne Instanz nie beobachten – ihre Nummer kann eine neu vergebene ID sein; v12: Kern gilt erst als da, wenn seine Ablage bereit ist (nach einem Update kurz nicht) – sonst
 // „Raum nicht gefunden“, angezeigt als „fehlt“; eigener Status 202 „Raum nicht gefunden“, letzter Fehler auf der Konfigurationsseite; v11: nach einem Fehler – z. B. Kern-Instanz beim Modul-Update noch nicht geladen – neuer Versuch nach 10 s
 // bzw. 60 s, dann auch neu beobachten; vorher blieb „Die Instanz Lichtsteuerung fehlt“ stehen; v10: Zustand/Szenen/Räume liegen in der Ablage der Kern-Instanz – sie meldet Änderungen per
 // RequestAction 'LS_Neu' statt Variablen-Nachricht; v9: Speicher auch in der Kern-Instanz; v8: Kachel wie die große Oberfläche – Raumkarte/Raumansicht, Aktionen der Oberfläche; v7: Hauptkategorie über IPSL_root – Konfigurationsseite ließ sich nicht laden; v6: Bündeln verlängert sich nicht mehr bei jeder Meldung; Stufe K; v2: Zielwerte nach Bedienung; v3: Nachschau alle 30 s; v4: Diagnose-Zeile; v5: Zielwerte auch bei
@@ -311,7 +311,7 @@ class LichtsteuerungRaum extends IPSModuleStrict
                 $vars[(int) $v] = true;
             }
             $ziel = (int) ($e['ziel'] ?? 0);
-            if ($ziel > 0 && IPS_InstanceExists($ziel)) {
+            if ($ziel > 0 && IPS_InstanceExists($ziel) && !(function_exists('LA_eigeneGruppe') && LA_eigeneGruppe($ziel))) {   // v13: Hue-Gruppe – ID evtl. neu vergeben
                 foreach (IPS_GetChildrenIDs($ziel) as $c) {
                     if (IPS_VariableExists($c)) {
                         $vars[$c] = true;
