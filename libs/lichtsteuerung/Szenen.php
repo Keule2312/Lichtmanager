@@ -1,5 +1,7 @@
 <?php
-// Lichtsteuerung – Szenen v45 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Szenen v46 (Bibliothek des Moduls IPSLight)
+// v46: „hat auf fremde Gruppe reagiert“ nur, wenn die Lampe jetzt genau den Zustand der Gruppe hat (an), die Lichtsteuerung sie nicht selbst geschaltet hat und
+//      der Gruppenbefehl kein „aus“ war – vorher wurden Lampen, die gleichzeitig woanders geschaltet wurden, gemeldet und ZURÜCKGESETZT.
 // v45: Lampen-Eintrag einer Hue-Gruppe ohne Instanz nicht als „weg“ werten, auch nicht bei neu vergebener ID (LA_eigeneGruppe)
 // v44: Bridge-Szenen-Abruf nimmt den Übergang über LA_uebergangMs (für einen Lauf abschaltbar, Melder schaltet hart aus)
 // v43: nur noch Modul und Ablage „Struktur“ – Objektbaum-Betrieb (Kategorien/Links unter „Räume“/„Gruppen“), Hue-Modul (Lampentypen,
@@ -428,6 +430,7 @@ function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, ar
 
     // 2. Lampe außerhalb der Gruppe hat reagiert: zurücksetzen und als Auffälligkeit merken
     $extra = array_values(array_diff(array_keys($geaendert), $alleMitglieder, $einzeln));
+    $extra = SZ_extraEcht($extra, $gesendet, $eintraege, $t0, $kat);   // v46: nur, was wirklich nach dem Gruppenbefehl aussieht
     foreach ($extra as $id) {
         $v = $vorher[$id];
         if (!$v['on']) Licht_Set($id, ['on' => false]);
@@ -448,6 +451,31 @@ function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, ar
     SZ_auff($auff);
     foreach ($meld as $m) LA_meldung('Szenen', $m, 'hinweis');
     return $meld;
+}
+
+// v46: Von den Lampen außerhalb der Gruppe, die sich seit dem Gruppenbefehl verändert haben, nur die, die wirklich darauf reagiert haben
+// können: Sie haben jetzt den Zustand einer eingeschalteten Gruppe (an + Helligkeit) und die Lichtsteuerung hat sie seit t0 nicht selbst
+// geschaltet. Alles andere wurde gleichzeitig woanders geschaltet (Taste, Melder, Oberfläche, Hue-App …) und bleibt, wie es ist.
+// Gruppenbefehle „aus“ prüfen das nicht: Eine Lampe, die gleichzeitig woanders ausgeschaltet wurde, ist davon nicht zu unterscheiden.
+function SZ_extraEcht(array $extra, array $gesendet, array $eintraege, int $t0, array $kat): array
+{
+    if (!$extra) return [];
+    $ziele = [];
+    foreach ($gesendet as $g => $m) {
+        $s = $m ? SZ_soll($eintraege[$m[0]] ?? []) : null;
+        if ($s && ($s['on'] ?? true)) $ziele[] = $s;
+    }
+    if (!$ziele) return [];
+    $sp = LA_speicher(); $echt = [];
+    foreach ($extra as $id) {
+        if ((int)($sp[(string)$id]['t'] ?? 0) >= $t0) continue;          // selbst geschaltet (anderer Lauf, z. B. zweite Taste)
+        $ist = Licht_Get($id);
+        if (!$ist || !($ist['on'] ?? false)) continue;
+        foreach ($ziele as $s) {
+            if (SZ_passt($s, $ist, SZ_toleranz($kat[$id] ?? []))) { $echt[] = $id; break; }
+        }
+    }
+    return $echt;
 }
 
 // ================= Sollwert-Kontrolle =================
