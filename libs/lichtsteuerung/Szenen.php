@@ -1,5 +1,7 @@
 <?php
-// Lichtsteuerung – Szenen v47 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Szenen v48 (Bibliothek des Moduls IPSLight)
+// v48: Nachprüfung lässt Lampen aus, die nach dem geprüften Befehl einen neueren bekommen haben (SZ_neuerBefehl) – vorher „übernimmt Befehle
+//      nicht“ bzw. „reagiert nicht“ + Nachschalten (Lampe ging wieder an!), wenn man kurz nach dem Einschalten wieder ausschaltete.
 // v47: Nachprüfung (SZ_lernen, SZ_kontrolle) liest Hue-Lampen vor jedem Blick frisch von der Bridge (Licht_HueFrisch) statt aus den Variablen
 // v46: „hat auf fremde Gruppe reagiert“ nur, wenn die Lampe jetzt genau den Zustand der Gruppe hat (an), die Lichtsteuerung sie nicht selbst geschaltet hat und
 //      der Gruppenbefehl kein „aus“ war – vorher wurden Lampen, die gleichzeitig woanders geschaltet wurden, gemeldet und ZURÜCKGESETZT.
@@ -371,18 +373,30 @@ function SZ_ausfuehren(array $eintraege): array
 // Nachprüfung nach dem Schalten: Hue-Gruppen (wer hat nicht reagiert?) und „Befehl übernommen?“
 function Szene_Nachpruefen(array $p): array
 {
-    $erg = ['gelernt' => []]; $tSend = (float)$p['tSend'];
+    $erg = ['gelernt' => []]; $tSend = (float)$p['tSend']; $soll = (array)$p['soll'];
     if (!empty($p['gesendet'])) {
-        $nach = 0;
-        $erg['gelernt'] = SZ_lernen((array)$p['gesendet'], (array)$p['eintraege'], (array)$p['vorher'], (int)$p['t0'], (array)$p['hue'], (array)$p['einzeln'], $nach);
-        if ($nach) $tSend = microtime(true);                              // nachgeschaltete Lampen brauchen wieder etwas Zeit
+        $nach = [];
+        $erg['gelernt'] = SZ_lernen((array)$p['gesendet'], (array)$p['eintraege'], (array)$p['vorher'], (int)$p['t0'], (array)$p['hue'], (array)$p['einzeln'], $nach, $tSend);
+        if ($nach) {
+            // v48: wer inzwischen von woanders einen neueren Befehl bekam, wird nicht mehr geprüft (nachgeschaltete zählen nicht)
+            foreach (array_keys($soll) as $id) if (!in_array($id, $nach) && SZ_neuerBefehl((int)$id, $tSend)) unset($soll[$id]);
+            $tSend = microtime(true);                                     // nachgeschaltete Lampen brauchen wieder etwas Zeit
+        }
     }
-    $erg['kontrolle'] = SZ_kontrolle((array)$p['soll'], $tSend);
+    $erg['kontrolle'] = SZ_kontrolle($soll, $tSend);
     return $erg;
 }
 
-function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, array $hue, array $einzeln, int &$nach = 0): array
+// v48: Hat die Lampe nach $seit (Zeitpunkt des geprüften Befehls) einen neueren Befehl bekommen (Taste, Oberfläche, Automatik …)?
+// Dann gilt der alte Sollwert nicht mehr – die neue Nachprüfung kümmert sich darum.
+function SZ_neuerBefehl(int $id, float $seit): bool
 {
+    return $seit > 0 && function_exists('Licht_BefehlSeit') && Licht_BefehlSeit($id) > $seit;
+}
+
+function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, array $hue, array $einzeln, &$nach = null, float $tSend = 0): array
+{
+    $nach = [];
     IPS_Sleep(3000);
     $frisch = function_exists('Licht_HueFrisch') && !SZ_bridgeWeg();   // v47: Zustand direkt von der Bridge (nicht nach Verbindungsfehler im Lauf)
     if ($frisch) Licht_HueFrisch();
@@ -421,10 +435,11 @@ function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, ar
             if (($v['erreichbar'] ?? null) === false) continue;                  // laut Bridge ohne Verbindung (stromlos) – nicht melden, nicht nachschalten
             $erwartet = $s['on'] !== $v['on'] || ($s['on'] && isset($s['bri']) && abs(($v['bri'] ?? 0) - $s['bri']) > 1);
             if (!$erwartet) continue;
+            if (SZ_neuerBefehl((int)$id, $tSend)) continue;                    // v48: inzwischen anders geschaltet – nicht melden, NICHT nachschalten
             $k = $g . ':' . $id;
             if (isset($geaendert[$id]) || SZ_passt($s, Licht_Get($id), SZ_toleranz($kat[$id] ?? []))) { unset($auff['reagiert'][$k]); continue; }   // reagiert (wieder) -> Hinweis weg
             Licht_Set($id, $s);
-            $nach++;
+            $nach[] = $id;
             if (isset($auff['stumm'][$id])) continue;                             // Meldungen für diese Lampe ausgeschaltet
             $n = ($auff['reagiert'][$k]['anzahl'] ?? 0) + 1;
             $auff['reagiert'][$k] = ['lampe' => $id, 'gruppe' => $g, 'anzahl' => $n, 'zuletzt' => time()];
@@ -474,6 +489,7 @@ function SZ_extraEcht(array $extra, array $gesendet, array $eintraege, int $t0, 
     $sp = LA_speicher(); $echt = [];
     foreach ($extra as $id) {
         if ((int)($sp[(string)$id]['t'] ?? 0) >= $t0) continue;          // selbst geschaltet (anderer Lauf, z. B. zweite Taste)
+        if ((float)($sp[(string)$id]['b'] ?? 0) >= $t0 - 1) continue;    // v48: dto., jeder Befehl seit dem Gruppenbefehl
         $ist = Licht_Get($id);
         if (!$ist || !($ist['on'] ?? false)) continue;
         foreach ($ziele as $s) {
@@ -541,6 +557,7 @@ function SZ_kontrolle(array $sollListe, float $tSend): array
     foreach ($pruef as $id => $s) {
         if (isset($auff['stumm'][$id])) continue;                             // Meldungen für diese Lampe ausgeschaltet
         if (!isset($falsch[$id])) { unset($auff['befehl'][$id]); continue; }
+        if (SZ_neuerBefehl((int)$id, $tSend)) continue;                       // v48: inzwischen neuer Befehl – nicht zählen, eigene Nachprüfung folgt
         if (function_exists('Licht_Nachtragen')) Licht_Nachtragen((int)$id);   // v26: nach PJ_DimRGBW ggf. Zielwert selbst eintragen
         $ist = Licht_Get($id);
         if (($ist['erreichbar'] ?? null) === false) continue;                 // laut Bridge ohne Verbindung – wird schon in der Oberfläche angezeigt

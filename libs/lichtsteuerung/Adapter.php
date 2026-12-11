@@ -1,5 +1,7 @@
 <?php
-// Lichtsteuerung – Adapter v38 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Adapter v39 (Bibliothek des Moduls IPSLight)
+// v39: Zeit des letzten Befehls je Lampe (LS_Speicher[..]['b'], auch bei „aus“) – die Nachprüfung lässt Lampen aus, die inzwischen einen neueren
+//      Befehl bekommen haben (vorher „übernimmt Befehle nicht“, wenn man kurz nach dem Einschalten wieder ausschaltete).
 // v38: Licht_HueFrisch() – für die Nachprüfung An/Helligkeit eigener Hue-Lampen direkt von der Bridge (eine Anfrage für alle), nicht aus den
 //      Variablen: der Eventstream liefert gebündelt bzw. bei viel Betrieb verspätet → vorher Fehlmeldungen „reagiert nicht“.
 // v37: Hue-Gruppen (Nummer = alte, gelöschte Instanz-ID) gehen vor dem Objektbaum – IP-Symcon vergibt freie IDs neu (beim Nutzer: Ems-Esp-Instanz), vorher Name/Variablen der fremden Instanz.
@@ -501,9 +503,19 @@ function LA_merke(int $lampe, array $werte): void
     $sp[(string)$lampe] = array_merge($sp[(string)$lampe] ?? [], $werte, ['t' => time()]);
     LA_speicher($sp);
 }
+// v39: Zeit des letzten Befehls (jeder Art, auch „aus“) – für die Nachprüfung (SZ_neuerBefehl)
+function LA_befehlZeit(array $lampen): void
+{
+    if (!$lampen) return;
+    $sp = LA_speicher(); $jetzt = microtime(true);
+    foreach ($lampen as $l) $sp[(string)$l] = array_merge($sp[(string)$l] ?? [], ['b' => $jetzt]);
+    LA_speicher($sp);
+}
+function Licht_BefehlSeit(int $lampe): float { return (float)(LA_speicher()[(string)$lampe]['b'] ?? 0); }
 // Für Gruppenbefehle: gesetzten Zustand bei den Mitglieds-Lampen vermerken
 function Licht_Merke(int $lampe, array $soll): void
 {
+    LA_befehlZeit([$lampe]);
     if (($soll['on'] ?? true) === false) return;
     $m = LA_merkAus($soll);
     if ($m) LA_merke($lampe, $m);
@@ -1139,6 +1151,7 @@ function Licht_Set(int $lampe, array $soll): bool
 {
     $l = Licht_Katalog()[$lampe] ?? null;
     if (!$l) { Licht_Fehler("Lampe {$lampe} nicht im Katalog"); return false; }
+    LA_befehlZeit([$lampe]);                                              // v39
     if ($l['typ'] === 'kanal') return LA_setKanal($l, $soll);
     return LA_setGeraet($l, $soll, true);
 }
