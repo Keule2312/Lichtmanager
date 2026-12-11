@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – Szenen v46 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Szenen v47 (Bibliothek des Moduls IPSLight)
+// v47: Nachprüfung (SZ_lernen, SZ_kontrolle) liest Hue-Lampen vor jedem Blick frisch von der Bridge (Licht_HueFrisch) statt aus den Variablen
 // v46: „hat auf fremde Gruppe reagiert“ nur, wenn die Lampe jetzt genau den Zustand der Gruppe hat (an), die Lichtsteuerung sie nicht selbst geschaltet hat und
 //      der Gruppenbefehl kein „aus“ war – vorher wurden Lampen, die gleichzeitig woanders geschaltet wurden, gemeldet und ZURÜCKGESETZT.
 // v45: Lampen-Eintrag einer Hue-Gruppe ohne Instanz nicht als „weg“ werten, auch nicht bei neu vergebener ID (LA_eigeneGruppe)
@@ -383,6 +384,8 @@ function Szene_Nachpruefen(array $p): array
 function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, array $hue, array $einzeln, int &$nach = 0): array
 {
     IPS_Sleep(3000);
+    $frisch = function_exists('Licht_HueFrisch') && !SZ_bridgeWeg();   // v47: Zustand direkt von der Bridge (nicht nach Verbindungsfehler im Lauf)
+    if ($frisch) Licht_HueFrisch();
     $kat  = Licht_Katalog();
     $auff = SZ_auff();
     $meld = [];
@@ -402,6 +405,7 @@ function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, ar
     }
     if ($offenM) {
         IPS_Sleep(3000);
+        if ($frisch) Licht_HueFrisch();
         foreach (array_keys($offenM) as $id) {
             foreach (['schalten', 'dimmen'] as $r)
                 if (isset($kat[$id]['vars'][$r]) && IPS_GetVariable($kat[$id]['vars'][$r])['VariableChanged'] >= $t0) { $geaendert[$id] = true; break; }
@@ -448,6 +452,7 @@ function SZ_lernen(array $gesendet, array $eintraege, array $vorher, int $t0, ar
         }
     }
 
+    if ($frisch) Licht_HueFrisch(false);
     SZ_auff($auff);
     foreach ($meld as $m) LA_meldung('Szenen', $m, 'hinweis');
     return $meld;
@@ -523,12 +528,14 @@ function SZ_kontrolle(array $sollListe, float $tSend): array
         $ueb = max($ueb, function_exists('Licht_Uebergang') ? Licht_Uebergang((int)$id) : ($kat[$id]['sys'] === 'Hue' ? (int)(SZ_einst()['_uebergang'] ?? 400) / 1000 : 0));
     $rest = $tSend + 4 + $ueb - microtime(true);
     if ($rest > 0) IPS_Sleep((int)($rest * 1000));
+    $frisch = function_exists('Licht_HueFrisch') && !SZ_bridgeWeg();   // v47: Zustand direkt von der Bridge (nicht nach Verbindungsfehler im Lauf)
+    if ($frisch) Licht_HueFrisch();
     $falsch = [];
     foreach ($pruef as $id => $s) {
         $ist = Licht_Get($id);
         if (($ist['erreichbar'] ?? null) !== false && !SZ_passt($s, $ist, SZ_toleranz($kat[$id]))) $falsch[$id] = true;
     }
-    if ($falsch) IPS_Sleep(3000);
+    if ($falsch) { IPS_Sleep(3000); if ($frisch) Licht_HueFrisch(); }
 
     $auff = SZ_auff(); $meld = [];
     foreach ($pruef as $id => $s) {
@@ -543,6 +550,7 @@ function SZ_kontrolle(array $sollListe, float $tSend): array
                                 'soll' => SZ_sollText($s), 'ist' => SZ_sollText(['on' => $ist['on'], 'bri' => $ist['bri']])];
         if ($n === 2) $meld[] = '„' . $kat[$id]['name'] . '“ hat zweimal in Folge einen Befehl nicht übernommen (stromlos?)';
     }
+    if ($frisch) Licht_HueFrisch(false);
     SZ_auff($auff);
     foreach ($meld as $m) LA_meldung('Szenen', $m, 'hinweis');
     return $meld;

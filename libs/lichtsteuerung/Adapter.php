@@ -1,5 +1,7 @@
 <?php
-// Lichtsteuerung – Adapter v37 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Adapter v38 (Bibliothek des Moduls IPSLight)
+// v38: Licht_HueFrisch() – für die Nachprüfung An/Helligkeit eigener Hue-Lampen direkt von der Bridge (eine Anfrage für alle), nicht aus den
+//      Variablen: der Eventstream liefert gebündelt bzw. bei viel Betrieb verspätet → vorher Fehlmeldungen „reagiert nicht“.
 // v37: Hue-Gruppen (Nummer = alte, gelöschte Instanz-ID) gehen vor dem Objektbaum – IP-Symcon vergibt freie IDs neu (beim Nutzer: Ems-Esp-Instanz), vorher Name/Variablen der fremden Instanz.
 // v36: „Aktiv“ des SSE Client nur beim Anlegen per Knopf setzen, nie danach (Forum: keinen geschlossenen Socket öffnen); Status meldet „deaktiviert“.
 // v35: Store-Regeln – kein IPS_LogMessage mehr (Meldungsfenster nur über den Dienst „log“ der Kern-Instanz); Eventstream nur noch per Knopf anlegen
@@ -1023,6 +1025,22 @@ function LA_hueDirektSet(array $l, array $soll): ?bool
     }
     return false;
 }
+// v38: An/Helligkeit aller Hue-Lampen EINMAL direkt von der Bridge lesen; danach liefert Licht_Get diese Werte (bis zum nächsten Aufruf bzw.
+// Licht_HueFrisch(false)). Schlägt die Anfrage fehl, gilt wieder der Stand der Variablen. Gibt zurück, ob frische Werte da sind.
+function Licht_HueFrisch(bool $an = true): bool
+{
+    unset($GLOBALS['LS_HUE_FRISCH']);
+    if (!$an || !LA_hueBridge()) return false;
+    $r = LA_hueAbruf('light');
+    if (!is_array($r)) return false;
+    $f = [];
+    foreach ($r as $l) {
+        if (empty($l['id'])) continue;
+        $f[(string)$l['id']] = ['on' => !empty($l['on']['on']), 'bri' => isset($l['dimming']['brightness']) ? LA_hueBri((float)$l['dimming']['brightness']) : null];
+    }
+    $GLOBALS['LS_HUE_FRISCH'] = $f;
+    return true;
+}
 // Zustand einer Hue-Lampe aus ihrer Instanz „Hue Gerät“ oder null (keine eigene Hue-Lampe)
 // v34: Helligkeit der Bridge (0–100, Kommazahl) → Variable. Echte 0 bleibt 0 (Hue-Lampen melden nie genau 0, ihre kleinste Stufe liegt
 // darüber); alles andere mindestens 1 %. Fremdlampen wie tint stehen nach einem weichen Aus oft auf „an, Helligkeit 0“ – dunkel.
@@ -1037,6 +1055,8 @@ function LA_hueDirektGet(array $l, array $sp): ?array
     if (!$ok('on')) return null;
     $st = ['on' => (bool)GetValue((int)$v['on']), 'bri' => $ok('bri') ? (int)GetValue((int)$v['bri']) : null, 'modus' => null, 'ct' => null, 'color' => null,
            'effekt' => null, 'extern' => false, 'erreichbar' => null];
+    $fr = $GLOBALS['LS_HUE_FRISCH'][$kn['rid']] ?? null;                   // v38: frisch von der Bridge (Nachprüfung)
+    if ($fr) { $st['on'] = $fr['on']; if ($fr['bri'] !== null) $st['bri'] = $fr['bri']; }
     if ($st['on'] && $st['bri'] === 0) $st['on'] = false;                // v34: an mit Helligkeit 0 = dunkel → aus
     $weiss = $ok('modus') ? (int)GetValue((int)$v['modus']) === 0 : ($ok('ct') && !$ok('farbe'));
     if ($ok('farbe') && !$weiss) { $st['modus'] = 'farbe'; $st['color'] = sprintf('#%06X', (int)GetValue((int)$v['farbe'])); }

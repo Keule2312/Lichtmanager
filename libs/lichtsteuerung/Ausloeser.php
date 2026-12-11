@@ -1,5 +1,7 @@
 <?php
-// Lichtsteuerung – Auslöser v18 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Auslöser v19 (Bibliothek des Moduls IPSLight)
+// v19: Hue-Taste, die nur „kurz“ belegt hat (kein „lang“/„gehalten“), schaltet schon bei „gedrückt“ – das „kurz“ danach wird übersprungen.
+//      Die Bridge liefert „kurz“ oft erst ~1 s nach „gedrückt“ (gebündelt). Wert der Variable kommt aus der Nachricht (AL_ausloesen $wert).
 // v18: Melder schaltet ohne Übergang aus (Tint-Lampe blieb nach weichem Aus auf „an, 0 %“ stehen → Wache schaltete alle 2 Min.);
 //      für Melder/Wache zählt „an mit höchstens 1 %“ als aus (AL_melderAn) – Hue meldet die unterste Stufe und „an, 0 %“ beide als 1 %.
 // v17: Melder-Einstellung „Nur der Melder schaltet“ (melder.immer): bei Bewegung immer einschalten (auch wenn eine Lampe schon als an
@@ -434,7 +436,7 @@ function AL_timer(): void
 }
 
 // ================= Auslösen =================
-function AL_ausloesen(int $var): void
+function AL_ausloesen(int $var, ?string $wertNachricht = null): void
 {
     if ($var <= 0 || !IPS_ObjectExists($var)) return;
     if ($x = AL_tasterSignal($var)) {                                       // v6: externer Taster
@@ -454,7 +456,16 @@ function AL_ausloesen(int $var): void
     if (!$c || empty($c['steuern'])) return;
     $ident = (string)IPS_GetObject($var)['ObjectIdent']; $name = IPS_GetName($inst);
     if (preg_match('/^Taste(\d+)$/', $ident, $m)) {
-        $wert = (string)GetValue($var); $t = (array)(((array)($c['tasten'] ?? []))[$m[1]] ?? []);
+        $wert = $wertNachricht ?? (string)GetValue($var); $t = (array)(((array)($c['tasten'] ?? []))[$m[1]] ?? []);
+        $fk = $key . '|' . $m[1];
+        if (($wert === 'gedrückt' || $wert === 'kurz') && AL_frueh($t)) {   // v19: nur „kurz“ belegt → schon beim Drücken schalten
+            // Wer von „gedrückt“/„kurz“ zuerst drankommt, schaltet; der andere wird übersprungen. Merker: [Zeit, Wert]
+            $s = AL_status(); $f = (array)($s['frueh'][$fk] ?? []); $alt = microtime(true) - (float)($f[0] ?? 0);
+            if ($wert === 'kurz' && ($f[1] ?? '') === 'gedrückt' && $alt < 10) { unset($s['frueh'][$fk]); AL_status($s); return; }   // schon beim Drücken geschaltet
+            if ($wert === 'gedrückt' && ($f[1] ?? '') === 'kurz' && $alt < 1.5) { unset($s['frueh'][$fk]); AL_status($s); return; }  // „kurz“ kam zuerst dran (gleichzeitige Läufe)
+            $s['frueh'][$fk] = [microtime(true), $wert]; AL_status($s);
+            $wert = 'kurz';
+        }
         $akt = (string)($t[$wert] ?? '');
         if ($akt === '') return;                                         // z. B. „gedrückt“/„losgelassen“ oder nicht belegt
         [$raeume, $lampen] = AL_ziel($c, (string)($t['ziel'] ?? ''), $t);
@@ -465,6 +476,13 @@ function AL_ausloesen(int $var): void
         $text = AL_melder($key, $c, (bool)GetValue($var), $inst);
         if ($text !== '') AL_log("{$name}: {$text}", 'Melder');
     }
+}
+
+// v19: Darf diese Hue-Taste schon bei „gedrückt“ schalten? Nur wenn „kurz“ belegt ist und weder „lang“ noch „gehalten“ –
+// dann gibt es nichts zu unterscheiden.
+function AL_frueh(array $t): bool
+{
+    return (string)($t['kurz'] ?? '') !== '' && (string)($t['lang'] ?? '') === '' && (string)($t['gehalten'] ?? '') === '';
 }
 
 // ================= Externe Taster (v6) =================
@@ -747,10 +765,10 @@ function Ausloeser_Wache(callable $nachpruefen): void
     try { AL_wache(); }
     finally { IPS_SemaphoreLeave('LS_Ausloeser'); }
 }
-function Ausloeser_Lauf(int $var, callable $nachpruefen): void
+function Ausloeser_Lauf(int $var, callable $nachpruefen, $wert = null): void
 {
     $GLOBALS['SZ_HINTERGRUND'] = $nachpruefen;
     if (!IPS_SemaphoreEnter('LS_Ausloeser', 5000)) { AL_log('Auslöser belegt – Druck übersprungen', 'Schalter', 'hinweis'); return; }
-    try { $var ? AL_ausloesen($var) : AL_ablauf(); }
+    try { $var ? AL_ausloesen($var, is_string($wert) ? $wert : null) : AL_ablauf(); }   // v19: Wert aus der Nachricht (VM_UPDATE)
     finally { IPS_SemaphoreLeave('LS_Ausloeser'); }
 }

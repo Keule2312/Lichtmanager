@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-// IPSLight – Kern-Instanz „Lichtsteuerung“ v9
+// IPSLight – Kern-Instanz „Lichtsteuerung“ v10
+// v10 (Build 41): Tasten-Variable → Ausloeser_Lauf mit dem Wert aus der Nachricht (VM_UPDATE), nicht erst danach gelesen.
 // v9 (Build 37): „Aktiv“ des SSE Client gehört dem Benutzer (nicht mehr in GetConfigurationForParent); Seite zeigt „deaktiviert“.
 // v8 (Build 35/36): GetConfigurationForParent für den SSE Client, SSE Client nur noch auf Knopfdruck; Schalter „HueNamen“ – Instanzen „Hue Gerät“ folgen Namen aus der Hue-App nur mit Zustimmung (Store-Regel).
 // v7 (Build 27): Minuten-Takt prüft auch Melder mit „Nur der Melder schaltet“ (Ausloeser_Wache).
@@ -84,7 +85,7 @@ class Lichtsteuerung extends IPSModuleStrict
         if (isset($b[(string) $SenderID]) && ((int) $b[(string) $SenderID] === 0 || $geaendert)) {
             $GLOBALS['AL_T0'] = microtime(true);
             $GLOBALS['AL_T1'] = microtime(true);
-            Ausloeser_Lauf($SenderID, $this->nachpruefen());
+            Ausloeser_Lauf($SenderID, $this->nachpruefen(), $Data[0] ?? null);   // v10: Wert zum Zeitpunkt der Änderung (Hue liefert „gedrückt“/„kurz“ kurz hintereinander)
         }
     }
 
