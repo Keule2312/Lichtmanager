@@ -102,7 +102,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .besuch-btn.an{background:color-mix(in srgb,var(--lock) 22%,var(--surface-2));border-color:var(--lock);color:var(--lock)}
 .room{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .room-ph{align-items:center;justify-content:center;text-align:center;color:var(--muted);min-height:220px}
-.back{align-self:flex-start;display:inline-flex;align-items:center;gap:2px;border:0;background:transparent;color:var(--accent-text);font-weight:600;padding:0}
+/* v67: Zurück-Knopf bleibt beim Scrollen oben stehen (Hintergrund, damit er über dem Inhalt lesbar bleibt) */
+.back{align-self:flex-start;position:sticky;top:8px;z-index:5;display:inline-flex;align-items:center;gap:2px;margin:-6px 0 -6px -10px;padding:6px 14px 6px 8px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--accent-text);font-weight:600}
 .room-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .room-head h2{margin:0;font-family:var(--fd);font-weight:700;font-size:24px;line-height:1.15}
 .room-head .muted{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -306,6 +307,9 @@ body.eingebettet .app{padding-top:10px}
 .avl{display:flex;flex-direction:column;max-height:260px;overflow:auto}
 .avr{display:flex;justify-content:space-between;gap:10px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 4px;color:inherit;font-size:13px;cursor:pointer}
 .avr small{color:var(--muted);flex:none}.avr.sel{color:var(--accent-text);font-weight:600}
+/* v67: Melder aus IP-Symcon hinzufügen */
+.mh-t{font-weight:600;font-size:13px;margin-top:6px}
+.mh-name{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:inherit;font-size:14px;max-width:320px}
 .sz-kopf{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.sz-kopf p{margin:0}
 .legende{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--faint);font-size:12px;margin:0 0 6px}.legende > span{display:inline-flex;align-items:center;gap:5px}.legende .ungespeichert{margin-left:0}
 .tag2{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}

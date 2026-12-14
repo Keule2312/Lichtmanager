@@ -1,5 +1,8 @@
 <?php
-// Lichtsteuerung – Auslöser v19 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Auslöser v20 (Bibliothek des Moduls IPSLight)
+// v20: Bewegungsmelder aus IP-Symcon (z. B. Shelly): Variable „Bewegung“ (Ja/Nein oder Zahl, ≠ 0 = Bewegung) und optional eine Helligkeits-
+//      Variable werden gewählt (Ausloeser_MelderHinzufuegen) und in LS_Taster.uebernommen als 'mv:<Variable>' (art 'melder') gemerkt.
+//      Gleiche Belegung und gleicher Ablauf wie Hue-Melder; AL_melder bekommt Name + Helligkeits-Variable statt der Instanz (AL_melderQuelle).
 // v19: Hue-Taste, die nur „kurz“ belegt hat (kein „lang“/„gehalten“), schaltet schon bei „gedrückt“ – das „kurz“ danach wird übersprungen.
 //      Die Bridge liefert „kurz“ oft erst ~1 s nach „gedrückt“ (gebündelt). Wert der Variable kommt aus der Nachricht (AL_ausloesen $wert).
 // v18: Melder schaltet ohne Übergang aus (Tint-Lampe blieb nach weichem Aus auf „an, 0 %“ stehen → Wache schaltete alle 2 Min.);
@@ -185,6 +188,7 @@ function AL_soll(): array
     foreach ($cfg as $key => $c) {
         if (empty($c['steuern']) || !isset($tl[$key])) continue;
         foreach ((array)$tl[$key]['tasten'] as $t) foreach ((array)$t['sig'] as $v) if (IPS_VariableExists((int)$v)) $soll[(int)$v] = (int)($t['typ'] ?? 0);
+        if (($tl[$key]['art'] ?? '') === 'melder' && IPS_VariableExists((int)$tl[$key]['bewegung'])) $soll[(int)$tl[$key]['bewegung']] = 1;   // v20
     }
     return $soll;
 }
@@ -345,15 +349,15 @@ function AL_aktion(string $akt, array $raeume, array $lampen, string $key = '', 
 }
 
 // ================= Melder =================
-function AL_melder(string $key, array $c, bool $bewegung, int $inst): string
+// v20: $name = Name des Melders, $hv = Helligkeits-Variable (0 = keine)
+function AL_melder(string $key, array $c, bool $bewegung, string $name, int $hv): string
 {
     $s = AL_status(); $st = $s['melder'][$key] ?? [];
     $m = (array)($c['melder'] ?? []); $immer = !empty($m['immer']);
     [$raeume, $lampen] = [array_map('intval', $c['raeume'] ?? []), array_map('intval', $c['lampen'] ?? [])];
     if ($bewegung) {
         if (!empty($st['an']) && (!$immer || AL_melderAn($raeume, $lampen))) { unset($s['melder'][$key]['bis']); AL_status($s); AL_timer(); return 'Bewegung – Licht bleibt an'; }
-        $hv = (int)@IPS_GetObjectIDByIdent('Helligkeit', $inst);
-        if (($m['dunkel'] ?? '') !== '' && $hv && GetValue($hv) >= (int)$m['dunkel']) return 'hell genug (' . GetValue($hv) . ' lx)';
+        if (($m['dunkel'] ?? '') !== '' && $hv && IPS_VariableExists($hv) && GetValue($hv) >= (int)$m['dunkel']) return 'hell genug (' . GetValue($hv) . ' lx)';
         $ph = AL_phase(); $p = AL_melderPhase($m, $ph); $licht = (string)($p['licht'] ?? ''); $phn = AL_phasenName($ph);
         if ($licht === '' || $licht === 'nichts') return "nichts für Phase {$phn}";
         if (!$immer && AL_melderAn($raeume, $lampen)) return 'schon an – nichts geändert';   // v17: „Nur der Melder schaltet“ schaltet trotzdem
@@ -374,7 +378,7 @@ function AL_melder(string $key, array $c, bool $bewegung, int $inst): string
             }
             foreach ($raeume as $r) SZ_setzeZustand($r, 'manuell', null);   // eigenes Licht: keine Szene, keine Sperre
         }
-        $s = AL_status(); $s['melder'][$key] = ['an' => time(), 'n' => IPS_GetName($inst), 'raeume' => $raeume, 'lampen' => AL_alleLampen($raeume, $lampen)]; AL_status($s);
+        $s = AL_status(); $s['melder'][$key] = ['an' => time(), 'n' => $name, 'raeume' => $raeume, 'lampen' => AL_alleLampen($raeume, $lampen)]; AL_status($s);
         return 'an (' . ($licht === 'eigen' ? 'eigenes Licht' : $licht) . ", Phase {$phn})";
     }
     if (empty($st['an'])) return '';
@@ -417,13 +421,13 @@ function AL_wache(): void
         $m = (array)($c['melder'] ?? []);
         if (empty($c['steuern']) || empty($m['immer']) || ($m['ausEinheit'] ?? 'min') === 'nie') continue;
         $s = AL_status(); if (!empty($s['melder'][$key])) continue;          // Melder ist schon dran
-        $inst = (int)($map['geraete'][$key]['i'] ?? 0); if (!$inst || !IPS_ObjectExists($inst)) continue;
-        $bv = (int)@IPS_GetObjectIDByIdent('Bewegung', $inst); if ($bv && GetValue($bv)) continue;
+        $q = AL_melderQuelle((string)$key, $map); if (!$q) continue;         // v20: Hue-Melder oder Variable aus IP-Symcon
+        if ($q['b'] && GetValue($q['b'])) continue;
         [$raeume, $lampen] = [array_map('intval', $c['raeume'] ?? []), array_map('intval', $c['lampen'] ?? [])];
         if (!AL_melderAn($raeume, $lampen)) continue;
         $sek = max(1, (int)($m['ausZahl'] ?? 5)) * (($m['ausEinheit'] ?? 'min') === 'min' ? 60 : 1);
-        $s['melder'][$key] = ['an' => time(), 'n' => IPS_GetName($inst), 'raeume' => $raeume, 'lampen' => AL_alleLampen($raeume, $lampen), 'bis' => time() + $sek];
-        AL_status($s); $neu[] = IPS_GetName($inst) . ": Licht ohne Bewegung an – aus in {$sek} s";
+        $s['melder'][$key] = ['an' => time(), 'n' => $q['n'], 'raeume' => $raeume, 'lampen' => AL_alleLampen($raeume, $lampen), 'bis' => time() + $sek];
+        AL_status($s); $neu[] = $q['n'] . ": Licht ohne Bewegung an – aus in {$sek} s";
     }
     foreach ($neu as $x) AL_log($x, 'Melder');
     if ($neu) AL_timer();
@@ -447,6 +451,14 @@ function AL_ausloesen(int $var, ?string $wertNachricht = null): void
         if ($art === '') return;
         if (AL_tasteGesperrt((array)$d['tasten'][$nr], AL_fremdeEreignisse(false))) { AL_log("{$d['name']}, Taste {$nr}: in IP-Symcon belegt – gesperrt", 'Schalter', 'hinweis'); return; }
         AL_taste($key, $c, $nr, $art, (string)$d['name']);
+        return;
+    }
+    if ($x = AL_melderVar($var)) {                                          // v20: Bewegungsmelder aus IP-Symcon
+        [$key, $d] = $x;
+        $c = Ausloeser_Daten()[$key] ?? null;
+        if (!$c || empty($c['steuern'])) return;
+        $text = AL_melder($key, $c, (bool)GetValue($var), (string)$d['name'], (int)($d['lux'] ?? 0));
+        if ($text !== '') AL_log("{$d['name']}: {$text}", 'Melder');
         return;
     }
     $inst = IPS_GetParent($var); $map = LA_json('LS_GeraeteMap', 'Schalter & Sensoren (intern)');
@@ -473,7 +485,7 @@ function AL_ausloesen(int $var, ?string $wertNachricht = null): void
         $text = AL_aktion($akt, $raeume, $lampen, $key . '|' . $m[1], (string)($t['neu'] ?? 'aus'), empty($c['v']));
         if ($text !== '' && $wert !== 'gehalten') AL_log("{$name}, Taste {$m[1]} {$wert}: {$text}" . AL_zeit());
     } elseif ($ident === 'Bewegung') {
-        $text = AL_melder($key, $c, (bool)GetValue($var), $inst);
+        $text = AL_melder($key, $c, (bool)GetValue($var), $name, (int)@IPS_GetObjectIDByIdent('Helligkeit', $inst));
         if ($text !== '') AL_log("{$name}: {$text}", 'Melder');
     }
 }
@@ -613,6 +625,7 @@ function AL_hmSerie(array $d): string
 }
 function AL_tasterInfo(array $d, array $ev): array
 {
+    if (($d['art'] ?? '') === 'melder') return AL_melderInfo($d);          // v20
     $e = []; $letzte = null; $tMax = 0;
     foreach ((array)$d['tasten'] as $nr => $t) {
         $n = 0;
@@ -686,6 +699,53 @@ function Ausloeser_TasterEntfernen(string $id): array
     $c = AL_cfg(); unset($c['geraete'][$id]); AL_cfg($c);
     AL_einrichten();
     return ['ok' => true];
+}
+// ================= Bewegungsmelder aus IP-Symcon (v20) =================
+// Aufbau in LS_Taster.uebernommen['mv:<Variable>']: ['id', 'art' => 'melder', 'quelle' => 'IP-Symcon', 'produkt' => 'Variable', 'name',
+// 'bewegung' => Variable (Ja/Nein oder Zahl, ≠ 0 = Bewegung), 'lux' => Variable|0, 'tasten' => []]
+function AL_melderVar(int $var): ?array
+{
+    foreach (AL_taster()['uebernommen'] as $key => $d) if (($d['art'] ?? '') === 'melder' && (int)($d['bewegung'] ?? 0) === $var) return [(string)$key, $d];
+    return null;
+}
+// Name, Bewegungs- und Helligkeits-Variable eines Melders (Hue-Gerät oder Variable aus IP-Symcon) oder null
+function AL_melderQuelle(string $key, ?array $map = null): ?array
+{
+    $d = AL_taster()['uebernommen'][$key] ?? null;
+    if ($d && ($d['art'] ?? '') === 'melder') {
+        $b = (int)($d['bewegung'] ?? 0);
+        return IPS_VariableExists($b) ? ['n' => (string)$d['name'], 'b' => $b, 'h' => (int)($d['lux'] ?? 0)] : null;
+    }
+    $map ??= LA_json('LS_GeraeteMap', 'Schalter & Sensoren (intern)');
+    $inst = (int)($map['geraete'][$key]['i'] ?? 0);
+    if ($inst <= 0 || !IPS_ObjectExists($inst)) return null;
+    return ['n' => IPS_GetName($inst), 'b' => (int)@IPS_GetObjectIDByIdent('Bewegung', $inst), 'h' => (int)@IPS_GetObjectIDByIdent('Helligkeit', $inst)];
+}
+// Für „Schalter & Sensoren“ (gleiche Felder wie Hue-Melder in Szene_Geraete)
+function AL_melderInfo(array $d): array
+{
+    $b = (int)($d['bewegung'] ?? 0); $h = (int)($d['lux'] ?? 0);
+    $da = IPS_VariableExists($b); $hda = $h && IPS_VariableExists($h);
+    return ['id' => $d['id'], 'name' => $d['name'], 'art' => 'melder', 'quelle' => 'IP-Symcon', 'produkt' => 'IP-Symcon · Variable',
+            'bewegung' => $da ? (bool)GetValue($b) : null, 'seit' => $da ? IPS_GetVariable($b)['VariableChanged'] : null,
+            'lux' => $hda ? (int)round((float)GetValue($h)) : null, 'temp' => null, 'batterie' => null, 'verbunden' => null,
+            'fehlt' => !$da, 'ort' => $da ? IPS_GetLocation($b) : '', 'luxOrt' => $hda ? IPS_GetLocation($h) : ''];
+}
+function Ausloeser_MelderHinzufuegen(int $bewegung, int $lux, string $name): array
+{
+    if (!IPS_VariableExists($bewegung) || !in_array((int)IPS_GetVariable($bewegung)['VariableType'], [0, 1], true))
+        return ['fehler' => ['Bitte eine Variable für die Bewegung wählen (Ja/Nein oder Zahl)']];
+    if (AL_inLS($bewegung)) return ['fehler' => ['Variablen der Lichtsteuerung gehen hier nicht – Hue-Melder stehen schon in der Liste']];
+    if ($lux && (!IPS_VariableExists($lux) || !in_array((int)IPS_GetVariable($lux)['VariableType'], [1, 2], true)))
+        return ['fehler' => ['Die Helligkeit muss eine Zahl sein']];
+    if (AL_melderVar($bewegung)) return ['fehler' => ['Diese Variable ist schon als Melder hinzugefügt']];
+    $name = trim(mb_substr($name, 0, 40));
+    if ($name === '') { $p = IPS_GetParent($bewegung); $name = ($p > 0 && IPS_InstanceExists($p)) ? IPS_GetName($p) : IPS_GetName($bewegung); }
+    $key = 'mv:' . $bewegung; $t = AL_taster();
+    $t['uebernommen'][$key] = ['id' => $key, 'art' => 'melder', 'quelle' => 'IP-Symcon', 'produkt' => 'IP-Symcon · Variable', 'name' => $name,
+                               'bewegung' => $bewegung, 'lux' => $lux, 'tasten' => [], 'arten' => []];
+    AL_taster($t);
+    return ['ok' => true, 'id' => $key, 'name' => $name];
 }
 // Zu welcher Taste gehört eine Variable? → [Gerät, Taste, Signal, Aufbau] oder null
 function AL_tasterSignal(int $var): ?array

@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – WebHook v43 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – WebHook v44 (Bibliothek des Moduls IPSLight)
+// v44: Aktion melder_hinzufuegen (Bewegungsmelder aus IP-Symcon); api/variablen liefert auch Kommazahlen (Helligkeit) und den Typ.
 // v43: Zustands-Zeile nennt einen vom Benutzer deaktivierten Eventstream „deaktiviert“.
 // v42: kein IPS_LogMessage-Rückfall mehr (Store-Regeln); Aktion eventstream_anlegen (Eventstream nur per Knopf).
 // /hook/lichtsteuerung der Kern-Instanz: liefert Oberfläche + API (LW_anfrage), Aktionen im Hintergrund (LW_hintergrund).
@@ -165,16 +166,16 @@ function LW_systemzustand(): array
     }
     return $z;
 }
-// v26: Variablen zur Auswahl (Anwesenheit): Bool- und Integer-Variablen außerhalb der Lichtsteuerung, mit Ort
+// v26: Variablen zur Auswahl (Anwesenheit, v44 auch Melder): Bool-, Integer- und Float-Variablen außerhalb der Lichtsteuerung, mit Ort und Typ
 function LW_variablen(): array
 {
     $root = LA_root(); $erg = [];
     foreach (IPS_GetVariableList() as $v) {
         $typ = (int)IPS_GetVariable($v)['VariableType'];
-        if ($typ !== 0 && $typ !== 1) continue;
+        if ($typ < 0 || $typ > 2) continue;
         for ($p = $v, $n = 0, $drin = false; $p > 0 && $n < 30; $p = IPS_GetParent($p), $n++) if ($p === $root) { $drin = true; break; }
         if ($drin) continue;
-        $erg[] = ['id' => $v, 'ort' => IPS_GetLocation($v), 'wert' => (string)@GetValueFormatted($v)];
+        $erg[] = ['id' => $v, 'ort' => IPS_GetLocation($v), 'wert' => (string)@GetValueFormatted($v), 'typ' => $typ];
         if (count($erg) >= 5000) break;
     }
     usort($erg, fn($a, $b) => strnatcasecmp($a['ort'], $b['ort']));
@@ -398,6 +399,9 @@ function LW_ausfuehren(array $a): array
             if ($a['typ'] === 'taster_ignorieren') return Ausloeser_TasterIgnorieren((string)($a['id'] ?? ''));
             if ($a['typ'] === 'taster_wieder') return Ausloeser_TasterWieder((string)($a['id'] ?? ''));
             return Ausloeser_TasterEntfernen((string)($a['id'] ?? ''));
+        case 'melder_hinzufuegen':                                         // v44: Bewegungsmelder aus IP-Symcon
+            if (!function_exists('Ausloeser_MelderHinzufuegen')) return ['fehler' => ['Auslöser ist veraltet']];
+            return Ausloeser_MelderHinzufuegen((int)($a['bewegung'] ?? 0), (int)($a['lux'] ?? 0), (string)($a['name'] ?? ''));
         case 'hue_raeume_angleichen':                                      // v33: Räume der Lichtsteuerung in die Hue-App
             return Szene_HueRaeumeAngleichen(!empty($a['zonen']));
         case 'raum_anlegen': case 'raum_umbenennen': case 'raum_bereich': case 'raum_loeschen': case 'lampe_verschieben': case 'einrichten': case 'bereich_aendern':   // v32, v39

@@ -1,5 +1,5 @@
 <?php
-// Lichtsteuerung – Oberfläche v66
+// Lichtsteuerung – Oberfläche v67
 // Enthält die HTML-Oberfläche (gebaut aus symcon/oberflaeche/app.html). Liefert den Text an den WebHook.
 
 return <<<'LSHTML'
@@ -108,7 +108,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .besuch-btn.an{background:color-mix(in srgb,var(--lock) 22%,var(--surface-2));border-color:var(--lock);color:var(--lock)}
 .room{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .room-ph{align-items:center;justify-content:center;text-align:center;color:var(--muted);min-height:220px}
-.back{align-self:flex-start;display:inline-flex;align-items:center;gap:2px;border:0;background:transparent;color:var(--accent-text);font-weight:600;padding:0}
+/* v67: Zurück-Knopf bleibt beim Scrollen oben stehen (Hintergrund, damit er über dem Inhalt lesbar bleibt) */
+.back{align-self:flex-start;position:sticky;top:8px;z-index:5;display:inline-flex;align-items:center;gap:2px;margin:-6px 0 -6px -10px;padding:6px 14px 6px 8px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--accent-text);font-weight:600}
 .room-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .room-head h2{margin:0;font-family:var(--fd);font-weight:700;font-size:24px;line-height:1.15}
 .room-head .muted{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -312,6 +313,9 @@ body.eingebettet .app{padding-top:10px}
 .avl{display:flex;flex-direction:column;max-height:260px;overflow:auto}
 .avr{display:flex;justify-content:space-between;gap:10px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 4px;color:inherit;font-size:13px;cursor:pointer}
 .avr small{color:var(--muted);flex:none}.avr.sel{color:var(--accent-text);font-weight:600}
+/* v67: Melder aus IP-Symcon hinzufügen */
+.mh-t{font-weight:600;font-size:13px;margin-top:6px}
+.mh-name{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:inherit;font-size:14px;max-width:320px}
 .sz-kopf{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.sz-kopf p{margin:0}
 .legende{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--faint);font-size:12px;margin:0 0 6px}.legende > span{display:inline-flex;align-items:center;gap:5px}.legende .ungespeichert{margin-left:0}
 .tag2{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
@@ -962,6 +966,28 @@ function tasterSuche(){
   if (Array.isArray(ts)) inhalt += ignBlock(tsIgn, 'ts-wieder', 'Taster');
   return `<div class="such"><div class="label">Taster suchen</div>${inhalt}</div>`;
 }
+// v67: Bewegungsmelder aus IP-Symcon hinzufügen – Variable wählen (Liste aus api/variablen wie bei der Anwesenheit)
+const mh = {offen: false, bew: 0, lux: 0, name: '', sb: '', sl: '', laeuft: false};
+const mhOrt = o => String(o || '').split('\\').join(' › ');
+function mhListe(f){
+  const q = (f === 'bew' ? mh.sb : mh.sl).trim().toLowerCase(), typen = f === 'bew' ? [0, 1] : [1, 2];
+  const L = (av.liste || []).filter(v => (v.typ == null || typen.includes(v.typ)) && (!q || mhOrt(v.ort).toLowerCase().includes(q) || v.ort.toLowerCase().includes(q))).slice(0, 60);
+  return L.map(v => `<button class="avr ${v.id === mh[f] ? 'sel' : ''}" data-act="mh-wahl" data-feld="${f}" data-id="${v.id}"><span>${esc(mhOrt(v.ort))}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
+}
+function melderHinzu(){
+  if (!mh.offen) return `<div class="such mh"><div class="such-zeile"><span class="hint">Bewegungsmelder aus IP-Symcon (Shelly, Homematic …)?</span><button class="btn" data-act="mh-auf">Melder hinzufügen</button></div></div>`;
+  if (!av.liste) return '<div class="such mh"><div class="label">Melder hinzufügen</div><p class="hint">Lade Variablen …</p></div>';
+  const suche = (f, wert, ph) => `<input type="search" data-act="mh-suche" data-feld="${f}" value="${esc(wert)}" placeholder="${ph}" aria-label="${ph}">`;
+  return `<div class="such mh"><div class="label">Melder hinzufügen</div>
+    <div class="mh-t">1. Bewegung <span class="hint">– Ja/Nein oder Zahl: an bzw. nicht 0 = Bewegung</span></div>
+    <div class="avw">${suche('bew', mh.sb, 'Suchen, z. B. Bewegung')}<div class="avl" data-liste="bew">${mhListe('bew')}</div></div>
+    <div class="mh-t">2. Helligkeit <span class="hint">– optional, für „nur wenn dunkler als …“</span></div>
+    <div class="avw">${suche('lux', mh.sl, 'Suchen, z. B. Helligkeit')}<div class="avl" data-liste="lux">${mhListe('lux')}</div>${mh.lux ? '<div class="bsleiste"><button class="btn sm" data-act="mh-wahl" data-feld="lux" data-id="0">Ohne Helligkeit</button></div>' : ''}</div>
+    <div class="mh-t">3. Name</div>
+    <input type="text" class="mh-name" data-act="mh-name" maxlength="40" value="${esc(mh.name)}" placeholder="z. B. Flur Bewegung" aria-label="Name des Melders">
+    <p class="hint">Danach steht der Melder oben bei „Bewegungsmelder“ und wird wie ein Hue-Melder belegt. Die Variable selbst ändert die Lichtsteuerung nie.</p>
+    <div class="bsleiste"><button class="btn primary" data-act="mh-ok" ${mh.bew && !mh.laeuft ? '' : 'disabled'}>${mh.laeuft ? 'Füge hinzu …' : 'Hinzufügen'}</button><button class="btn" data-act="mh-auf">Abbrechen</button></div></div>`;
+}
 function erkennungInhalt(){
   const kats = vw ? vw.raumKategorien : [];
   let inhalt;
@@ -1101,7 +1127,7 @@ function zeitOptionen(akt){
 // v51: Auswahl der Anwesenheits-Variable (Liste aus api/variablen, Suche im Ort)
 const av = {offen: false, liste: null, suche: ''};
 function avListe(a){
-  const q = av.suche.trim().toLowerCase(), L = (av.liste || []).filter(v => !q || v.ort.toLowerCase().includes(q)).slice(0, 60);
+  const q = av.suche.trim().toLowerCase(), L = (av.liste || []).filter(v => v.typ !== 2 && (!q || v.ort.toLowerCase().includes(q))).slice(0, 60);
   return L.map(v => `<button class="avr ${v.id === a.anwesenheit ? 'sel' : ''}" data-act="av-wahl" data-id="${v.id}"><span>${esc(v.ort)}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
 }
 function anwesenheitWahl(a){
@@ -1194,13 +1220,13 @@ function zeitText(ts){
 }
 const zahl = (x, n) => x == null ? '–' : String(n != null ? Number(x).toFixed(n) : x).replace('.', ',');
 function karteGeraete(){
-  if (!vw || !vw.geraete || !vw.geraete.length) return `<div class="card" id="k-geraete"><h3>Schalter & Sensoren</h3><p>Noch keine Geräte. Hue-Schalter und -Melder kommen nach dem Koppeln mit der Bridge von selbst dazu (Hue-Bridge › „Von der Bridge lesen“).</p>${vw ? tasterSuche() : ''}</div>`;
+  if (!vw || !vw.geraete || !vw.geraete.length) return `<div class="card" id="k-geraete"><h3>Schalter & Sensoren</h3><p>Noch keine Geräte. Hue-Schalter und -Melder kommen nach dem Koppeln mit der Bridge von selbst dazu (Hue-Bridge › „Von der Bridge lesen“).</p>${vw ? tasterSuche() + melderHinzu() : ''}</div>`;
   const zeile = g => {
     const akku = g.batterieLeer ? '<span class="akku leer">Batterie schwach</span>'
       : g.batterie == null ? '' : `<span class="akku ${g.batterie < 20 ? 'leer' : ''}">Batterie ${g.batterie} %${g.batterie < 20 ? ' – schwach' : ''}</span>`;
     const verb = g.verbunden === false ? '<span class="offline">keine Verbindung</span>' : '';
     const rechts = g.art === 'melder'
-      ? `<div><b>${g.bewegung ? 'Bewegung' : 'keine Bewegung'}</b></div><div>seit ${zeitText(g.seit)} · ${zahl(g.lux)} lx · ${zahl(g.temp, 1)} °C</div>`
+      ? (g.fehlt ? '<div class="probl">Variable fehlt</div>' : `<div><b>${g.bewegung ? 'Bewegung' : 'keine Bewegung'}</b></div><div>${[`seit ${zeitText(g.seit)}`, extern(g) && g.lux == null ? '' : `${zahl(g.lux)} lx`, extern(g) && g.temp == null ? '' : `${zahl(g.temp, 1)} °C`].filter(Boolean).join(' · ')}</div>`)
       : (g.letzte ? `<div><b>Taste ${g.letzte.taste} · ${esc(g.letzte.wert)}</b></div><div>${zeitText(g.letzte.t)}</div>` : '<div>noch nicht gedrückt</div>');
     const produkt = [g.produkt, g.tasten ? `${g.tasten} ${g.tasten === 1 ? 'Taste' : 'Tasten'}` : ''].filter(Boolean).join(' · ');
     const steuer = `<button class="linkbtn" data-act="tb-auf" data-id="${esc(g.id)}">${tb.offen === g.id ? 'Schließen' : (g.art === 'melder' ? 'Melder belegen ›' : 'Tasten belegen ›')}</button>`;
@@ -1214,7 +1240,7 @@ function karteGeraete(){
     ${M.length ? `<div class="sec"><div class="label">Bewegungsmelder</div><div class="geraete">${M.map(zeile).join('')}</div></div>` : ''}
     ${S.length ? `<div class="sec"><div class="label">Schalter (Hue)</div><div class="geraete">${S.map(zeile).join('')}</div></div>` : ''}
     ${W.length ? `<div class="sec"><div class="label">Weitere Taster (Homematic, Shelly)</div><div class="geraete">${W.map(zeile).join('')}</div></div>` : ''}
-    ${tasterSuche()}</div>`;
+    ${tasterSuche()}${melderHinzu()}</div>`;
 }
 /* ================= Tasten / Melder belegen ================= */
 const tb = {offen: null, lampenOffen: null, frage: null, laeuft: false};
@@ -1924,6 +1950,22 @@ async function verwaltungKlick(el, a){
       el.setAttribute('aria-pressed', an);
       sofort({typ:'gruppe_setzen', gruppe: gr, lampe: lid, an});
       return; }
+    case 'mh-auf':                                                       // v67: Melder aus IP-Symcon hinzufügen
+      Object.assign(mh, {offen: !mh.offen, bew: 0, lux: 0, name: '', sb: '', sl: ''}); render();
+      if (mh.offen && !av.liste) { try { const r = await api('variablen'); av.liste = (r && r.variablen) || []; } catch(e) { av.liste = []; toast(fehlerText(e)); } }
+      break;
+    case 'mh-wahl': {
+      const f = el.dataset.feld, id = +el.dataset.id; mh[f] = id;
+      const v = (av.liste || []).find(x => x.id === id);
+      if (f === 'bew' && v) { const teile = v.ort.split('\\'); if (!mh.name) mh.name = teile.length > 1 ? teile[teile.length - 2] : teile[0]; if (!mh.sl && teile.length > 1) mh.sl = teile.slice(0, -1).join(' › '); }
+      break; }
+    case 'mh-ok': {
+      if (!mh.bew || mh.laeuft) return;
+      mh.laeuft = true; render();
+      const r = await sofort({typ: 'melder_hinzufuegen', bewegung: mh.bew, lux: mh.lux, name: mh.name}, `„${mh.name || 'Melder'}“ hinzugefügt – jetzt belegen`);
+      mh.laeuft = false;
+      if (r) { Object.assign(mh, {offen: false, bew: 0, lux: 0, name: '', sb: '', sl: ''}); await ladenGeraete(true); if (r.id) tb.offen = r.id; }
+      break; }
     case 'ts-suchen':
       ts = 'laeuft'; render();
       try { const r = await api('taster'); if (r.fehler) { toast(r.fehler[0]); ts = null; } else { ts = (r.taster || []).map(x => ({...x, checked: false})); tsIgn = r.ignoriert || []; } }
@@ -2012,7 +2054,7 @@ document.addEventListener('click', async e => {
   if (el.tagName === 'A') e.preventDefault();
   if (/^fk-/.test(a)) { fkKlick(el, a); return; }
   if (/^(e|v)-/.test(a)) { editorKlick(el, a); return; }
-  if (/^(m|g|er|ts|a|rv|ph)-/.test(a)) { verwaltungKlick(el, a); return; }
+  if (/^(m|g|er|ts|mh|a|rv|ph)-/.test(a)) { verwaltungKlick(el, a); return; }
   if (/^bs-/.test(a)) { bridgeKlick(el, a); return; }
   if (/^bv-/.test(a)) { bvKlick(el, a); return; }
   if (/^tb-/.test(a) && a !== 'tb-sel' && a !== 'tb-wxsel') { tbKlick(el, a); return; }
@@ -2133,6 +2175,8 @@ document.addEventListener('input', e => {
   if (a === 'l-bri' || a === 'r-bri' || a === 'fk-bri') { el.style.setProperty('--p', el.value + '%'); if (out) out.textContent = el.value + ' %'; }
   if (a === 'l-ct' && out) out.textContent = el.value + ' K';
   if (a === 'bv-adresse') { bv.adresse = el.value; return; }
+  if (a === 'mh-suche') { const f = el.dataset.feld; mh[f === 'bew' ? 'sb' : 'sl'] = el.value; const box = document.querySelector(`.avl[data-liste="${f}"]`); if (box) box.innerHTML = mhListe(f); return; }
+  if (a === 'mh-name') { mh.name = el.value; return; }
   if (a === 'av-suche') { av.suche = el.value; const box = document.querySelector('.avl'); if (box && vw && vw.automatik) box.innerHTML = avListe(vw.automatik); return; }
   if (!m.ed) return;
   const d = m.ed.d;
