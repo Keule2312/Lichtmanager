@@ -24,7 +24,17 @@
             "Not ready – please apply the changes once more.": "Nicht bereit – bitte „Änderungen übernehmen“ noch einmal klicken.",
             "Rename the \"Hue device\" instances when the name changes in the Hue app": "Instanzen „Hue Gerät“ umbenennen, wenn sich der Name in der Hue-App ändert",
             "not set up yet – after pairing: web interface › Administration › Hue bridge › Connection › Create event stream": "noch nicht eingerichtet – nach dem Koppeln: Oberfläche › Verwaltung › Hue-Bridge › Verbindung › Eventstream anlegen",
-            "deactivated – button presses and motion are not received": "deaktiviert – Tastendrücke und Bewegung kommen nicht an"
+            "deactivated – button presses and motion are not received": "deaktiviert – Tastendrücke und Bewegung kommen nicht an",
+            "\"%s\" added. Assign it in the web interface: Administration › Switches & sensors.": "„%s“ hinzugefügt. Belegen in der Oberfläche: Verwaltung › Schalter & Sensoren.",
+            "For motion sensors that are not connected to the Hue bridge (e.g. Shelly, Homematic). Motion = on or not 0. The light is assigned in the web interface afterwards.": "Für Bewegungsmelder, die nicht an der Hue-Bridge hängen (z. B. Shelly, Homematic). Bewegung = an bzw. nicht 0. Welches Licht er schaltet, stellst du danach in der Oberfläche ein.",
+            "Motion": "Bewegung",
+            "Brightness (optional)": "Helligkeit (optional)",
+            "Name (empty = name of the device)": "Name (leer = Name des Geräts)",
+            "Add": "Hinzufügen",
+            "Already added (remove in the web interface)": "Bereits hinzugefügt (entfernen in der Oberfläche)",
+            "Name": "Name",
+            "Brightness": "Helligkeit",
+            "Motion sensors from IP-Symcon": "Bewegungsmelder aus IP-Symcon"
         }
     }
 }

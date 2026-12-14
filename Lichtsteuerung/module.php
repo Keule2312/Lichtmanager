@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-// IPSLight – Kern-Instanz „Lichtsteuerung“ v10
+// IPSLight – Kern-Instanz „Lichtsteuerung“ v11
+// v11 (Build 44): Bereich „Bewegungsmelder aus IP-Symcon“ auf der Seite der Instanz (Variable wählen → LS_MelderHinzufuegen, gleiche Funktion wie die Oberfläche).
 // v10 (Build 41): Tasten-Variable → Ausloeser_Lauf mit dem Wert aus der Nachricht (VM_UPDATE), nicht erst danach gelesen.
 // v9 (Build 37): „Aktiv“ des SSE Client gehört dem Benutzer (nicht mehr in GetConfigurationForParent); Seite zeigt „deaktiviert“.
 // v8 (Build 35/36): GetConfigurationForParent für den SSE Client, SSE Client nur noch auf Knopfdruck; Schalter „HueNamen“ – Instanzen „Hue Gerät“ folgen Namen aus der Hue-App nur mit Zustimmung (Store-Regel).
@@ -212,6 +213,21 @@ class Lichtsteuerung extends IPSModuleStrict
         return $this->kontext() && empty(Automatik_EinstellungSetzen(['aktiv' => $An])['fehler']);
     }
 
+    // LS_MelderHinzufuegen($id, $bewegung, $helligkeit, 'Name') – Bewegungsmelder aus IP-Symcon (Variable) hinzufügen; Belegung danach in der Oberfläche.
+    // Gibt einen Text für den Dialog zurück (Knopf auf der Seite der Instanz).
+    public function MelderHinzufuegen(int $Bewegung, int $Helligkeit, string $Name): string
+    {
+        if (!$this->kontext()) {
+            return $this->Translate('Not ready – see status.');
+        }
+        $r = Ausloeser_MelderHinzufuegen($Bewegung, $Helligkeit, $Name);
+        if (!empty($r['fehler'])) {
+            return (string) $r['fehler'][0];
+        }
+        $this->ReloadForm();
+        return sprintf($this->Translate('"%s" added. Assign it in the web interface: Administration › Switches & sensors.'), (string) $r['name']);
+    }
+
     // ================= Ablage (intern: für Raumkacheln, Hue-Lampen und Prüfskripte – Adapter LA_ablage) =================
 
     // LS_AblageAktiv($id) – liegen die Daten in den Attributen dieser Instanz?
@@ -249,6 +265,7 @@ class Lichtsteuerung extends IPSModuleStrict
             $aktionen[] = ['type' => 'Label', 'caption' => $this->Translate('Web interface') . ': http://<IP>:3777/hook/' . self::HOOK . '/?t=' . $token];
         }
         $f['actions'] = array_merge($aktionen, (array) ($f['actions'] ?? []));
+        $f['actions'][] = $this->melderBereich($bereit);                  // v11
         // Auswahllisten der Einstellungen (Räume, Govee-Lampen) aus der Lichtsteuerung
         $raeume = [['caption' => '-', 'value' => 0]];
         $govee = [['caption' => '-', 'value' => 0]];
@@ -277,6 +294,37 @@ class Lichtsteuerung extends IPSModuleStrict
     }
 
     // ================= intern =================
+
+    // v11: Bewegungsmelder aus IP-Symcon – Variable wählen und hinzufügen (die Auswahlfelder sind nur Eingaben für den Knopf, keine Eigenschaften)
+    private function melderBereich(bool $bereit): array
+    {
+        $liste = [];
+        if ($bereit) {
+            foreach (AL_taster()['uebernommen'] as $d) {
+                if (($d['art'] ?? '') !== 'melder') {
+                    continue;
+                }
+                $liste[] = ['Name' => (string) $d['name'], 'Bewegung' => (int) $d['bewegung'], 'Helligkeit' => (int) ($d['lux'] ?? 0) ?: '-',
+                            'editable' => false, 'deletable' => false];
+            }
+        }
+        $items = [
+            ['type' => 'Label', 'caption' => 'For motion sensors that are not connected to the Hue bridge (e.g. Shelly, Homematic). Motion = on or not 0. The light is assigned in the web interface afterwards.'],
+            ['type' => 'SelectVariable', 'name' => 'MelderBewegung', 'caption' => 'Motion', 'validVariableTypes' => [0, 1]],
+            ['type' => 'SelectVariable', 'name' => 'MelderHelligkeit', 'caption' => 'Brightness (optional)', 'validVariableTypes' => [1, 2]],
+            ['type' => 'ValidationTextBox', 'name' => 'MelderName', 'caption' => 'Name (empty = name of the device)'],
+            ['type' => 'Button', 'caption' => 'Add', 'onClick' => 'echo LS_MelderHinzufuegen($id, $MelderBewegung, $MelderHelligkeit, $MelderName);'],
+        ];
+        if ($liste) {
+            $items[] = ['type' => 'List', 'name' => 'MelderListe', 'caption' => 'Already added (remove in the web interface)', 'rowCount' => min(8, count($liste)),
+                        'add' => false, 'delete' => false, 'columns' => [
+                            ['caption' => 'Name', 'name' => 'Name', 'width' => 'auto'],
+                            ['caption' => 'Motion', 'name' => 'Bewegung', 'width' => '120px'],
+                            ['caption' => 'Brightness', 'name' => 'Helligkeit', 'width' => '120px'],
+                        ], 'values' => $liste];
+        }
+        return ['type' => 'ExpansionPanel', 'caption' => 'Motion sensors from IP-Symcon', 'items' => $items];
+    }
 
     // Umgebung für die Bibliotheken: Wurzel = diese Instanz, Ablage, Dienste (was im Skript an „sein“ Skript gebunden war)
     private function kontext(): bool

@@ -1,5 +1,5 @@
 <?php
-// Lichtsteuerung – Oberfläche v67
+// Lichtsteuerung – Oberfläche v68
 // Enthält die HTML-Oberfläche (gebaut aus symcon/oberflaeche/app.html). Liefert den Text an den WebHook.
 
 return <<<'LSHTML'
@@ -971,8 +971,8 @@ const mh = {offen: false, bew: 0, lux: 0, name: '', sb: '', sl: '', laeuft: fals
 const mhOrt = o => String(o || '').split('\\').join(' › ');
 function mhListe(f){
   const q = (f === 'bew' ? mh.sb : mh.sl).trim().toLowerCase(), typen = f === 'bew' ? [0, 1] : [1, 2];
-  const L = (av.liste || []).filter(v => (v.typ == null || typen.includes(v.typ)) && (!q || mhOrt(v.ort).toLowerCase().includes(q) || v.ort.toLowerCase().includes(q))).slice(0, 60);
-  return L.map(v => `<button class="avr ${v.id === mh[f] ? 'sel' : ''}" data-act="mh-wahl" data-feld="${f}" data-id="${v.id}"><span>${esc(mhOrt(v.ort))}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
+  const L = (av.liste || []).filter(v => (v.typ == null || typen.includes(v.typ)) && (!q || mhOrt(v.ort).toLowerCase().includes(q) || v.ort.toLowerCase().includes(q) || String(v.id) === q)).slice(0, 60);
+  return L.map(v => `<button class="avr ${v.id === mh[f] ? 'sel' : ''}" data-act="mh-wahl" data-feld="${f}" data-id="${v.id}" title="ID ${v.id}"><span>${esc(mhOrt(v.ort))}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
 }
 function melderHinzu(){
   if (!mh.offen) return `<div class="such mh"><div class="such-zeile"><span class="hint">Bewegungsmelder aus IP-Symcon (Shelly, Homematic …)?</span><button class="btn" data-act="mh-auf">Melder hinzufügen</button></div></div>`;
@@ -980,9 +980,9 @@ function melderHinzu(){
   const suche = (f, wert, ph) => `<input type="search" data-act="mh-suche" data-feld="${f}" value="${esc(wert)}" placeholder="${ph}" aria-label="${ph}">`;
   return `<div class="such mh"><div class="label">Melder hinzufügen</div>
     <div class="mh-t">1. Bewegung <span class="hint">– Ja/Nein oder Zahl: an bzw. nicht 0 = Bewegung</span></div>
-    <div class="avw">${suche('bew', mh.sb, 'Suchen, z. B. Bewegung')}<div class="avl" data-liste="bew">${mhListe('bew')}</div></div>
+    <div class="avw">${suche('bew', mh.sb, 'Suchen – Name oder ID, z. B. Bewegung')}<div class="avl" data-liste="bew">${mhListe('bew')}</div></div>
     <div class="mh-t">2. Helligkeit <span class="hint">– optional, für „nur wenn dunkler als …“</span></div>
-    <div class="avw">${suche('lux', mh.sl, 'Suchen, z. B. Helligkeit')}<div class="avl" data-liste="lux">${mhListe('lux')}</div>${mh.lux ? '<div class="bsleiste"><button class="btn sm" data-act="mh-wahl" data-feld="lux" data-id="0">Ohne Helligkeit</button></div>' : ''}</div>
+    <div class="avw">${suche('lux', mh.sl, 'Suchen – Name oder ID, z. B. Helligkeit')}<div class="avl" data-liste="lux">${mhListe('lux')}</div>${mh.lux ? '<div class="bsleiste"><button class="btn sm" data-act="mh-wahl" data-feld="lux" data-id="0">Ohne Helligkeit</button></div>' : ''}</div>
     <div class="mh-t">3. Name</div>
     <input type="text" class="mh-name" data-act="mh-name" maxlength="40" value="${esc(mh.name)}" placeholder="z. B. Flur Bewegung" aria-label="Name des Melders">
     <p class="hint">Danach steht der Melder oben bei „Bewegungsmelder“ und wird wie ein Hue-Melder belegt. Die Variable selbst ändert die Lichtsteuerung nie.</p>
@@ -1127,12 +1127,12 @@ function zeitOptionen(akt){
 // v51: Auswahl der Anwesenheits-Variable (Liste aus api/variablen, Suche im Ort)
 const av = {offen: false, liste: null, suche: ''};
 function avListe(a){
-  const q = av.suche.trim().toLowerCase(), L = (av.liste || []).filter(v => v.typ !== 2 && (!q || v.ort.toLowerCase().includes(q))).slice(0, 60);
-  return L.map(v => `<button class="avr ${v.id === a.anwesenheit ? 'sel' : ''}" data-act="av-wahl" data-id="${v.id}"><span>${esc(v.ort)}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
+  const q = av.suche.trim().toLowerCase(), L = (av.liste || []).filter(v => v.typ !== 2 && (!q || v.ort.toLowerCase().includes(q) || String(v.id) === q)).slice(0, 60);
+  return L.map(v => `<button class="avr ${v.id === a.anwesenheit ? 'sel' : ''}" data-act="av-wahl" data-id="${v.id}" title="ID ${v.id}"><span>${esc(v.ort)}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
 }
 function anwesenheitWahl(a){
   if (!av.liste) return '<div class="avw"><p class="hint">Lade Variablen …</p></div>';
-  return `<div class="avw"><input type="search" data-act="av-suche" value="${esc(av.suche)}" placeholder="Suchen, z. B. Anwesenheit" aria-label="Variable suchen">
+  return `<div class="avw"><input type="search" data-act="av-suche" value="${esc(av.suche)}" placeholder="Suchen – Name oder ID, z. B. Anwesenheit" aria-label="Variable suchen">
     <div class="avl">${avListe(a)}</div>
     <div class="bsleiste">${a.anwesenheit ? '<button class="btn sm" data-act="av-wahl" data-id="0">Keine Variable</button>' : ''}<button class="btn sm" data-act="av-auf">Schließen</button></div></div>`;
 }
