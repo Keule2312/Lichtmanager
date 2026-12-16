@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – Adapter v39 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Adapter v40 (Bibliothek des Moduls IPSLight)
+// v40 (Build 49): LA_referenzen – fremde Objekte, die die Lichtsteuerung benutzt (für RegisterReference der Kern-Instanz).
 // v39: Zeit des letzten Befehls je Lampe (LS_Speicher[..]['b'], auch bei „aus“) – die Nachprüfung lässt Lampen aus, die inzwischen einen neueren
 //      Befehl bekommen haben (vorher „übernimmt Befehle nicht“, wenn man kurz nach dem Einschalten wieder ausschaltete).
 // v38: Licht_HueFrisch() – für die Nachprüfung An/Helligkeit eigener Hue-Lampen direkt von der Bridge (eine Anfrage für alle), nicht aus den
@@ -278,6 +279,31 @@ function LA_pos(int $id): int
     return IPS_ObjectExists($id) ? (int)IPS_GetObject($id)['ObjectPosition'] : 0;
 }
 // Gerät hinter einer Lampe der Lichtsteuerung (Link-Ziel bzw. Struktur „z“)
+// v40: Fremde Objekte, die die Lichtsteuerung benutzt – Ziele der Lampen, Variablen übernommener Taster/Melder, Anwesenheit, Sonnenzeiten.
+//      Die Kern-Instanz meldet sie als Referenz an (Referenzsuche von IP-Symcon findet dann die Lichtsteuerung). Eigene Objekte zählen nicht.
+function LA_referenzen(): array
+{
+    $ids = [];
+    foreach (array_keys((array)(LA_struktur()['lampen'] ?? [])) as $nr) $ids[] = LA_ziel((int)$nr);
+    if (function_exists('AL_soll')) $ids = array_merge($ids, array_keys(AL_soll()));
+    if (function_exists('AL_taster')) foreach ((array)(AL_taster()['uebernommen'] ?? []) as $t) { $ids[] = (int)($t['bewegung'] ?? 0); $ids[] = (int)($t['lux'] ?? 0); }
+    $a = LA_json('LS_Automatik', 'Automatik (intern)');
+    array_push($ids, (int)($a['anwesenheit'] ?? 0), (int)($a['sonne']['auf'] ?? 0), (int)($a['sonne']['unter'] ?? 0));
+    $root = LA_root(); $out = [];
+    foreach ($ids as $id) {
+        $id = (int)$id;
+        if ($id <= 0 || isset($out[$id]) || !IPS_ObjectExists($id) || LA_unter($id, $root)) continue;
+        $out[$id] = true;
+    }
+    $out = array_keys($out); sort($out);
+    return $out;
+}
+// Liegt das Objekt unter $root (oder ist es $root)?
+function LA_unter(int $id, int $root): bool
+{
+    for ($i = 0; $id > 0 && $i < 50; $i++) { if ($id === $root) return true; $id = (int)IPS_GetParent($id); }
+    return false;
+}
 function LA_ziel(int $lampe): int
 {
     if ($e = LA_strukturEintrag($lampe)) return (int)($e['z'] ?? 0);

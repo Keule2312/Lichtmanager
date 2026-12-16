@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-// IPSLight – Kern-Instanz „Lichtsteuerung“ v11
+// IPSLight – Kern-Instanz „Lichtsteuerung“ v12
+// v12 (Build 49): Benutzte fremde Objekte als Referenz (RegisterReference) – beim Start und alle 5 Minuten (Abgleich) abgeglichen.
 // v11 (Build 44): Bereich „Bewegungsmelder aus IP-Symcon“ auf der Seite der Instanz (Variable wählen → LS_MelderHinzufuegen, gleiche Funktion wie die Oberfläche).
 // v10 (Build 41): Tasten-Variable → Ausloeser_Lauf mit dem Wert aus der Nachricht (VM_UPDATE), nicht erst danach gelesen.
 // v9 (Build 37): „Aktiv“ des SSE Client gehört dem Benutzer (nicht mehr in GetConfigurationForParent); Seite zeigt „deaktiviert“.
@@ -102,6 +103,7 @@ class Lichtsteuerung extends IPSModuleStrict
                 break;
             case 'Abgleich':                                              // Hue-Lampen mit der Bridge abgleichen (neue Lampen/Schalter kommen dazu)
                 HL_abgleich();
+                $this->referenzen();                                      // v12
                 break;
             case 'Melder':                                                // Melder-Zeit abgelaufen
                 Ausloeser_Lauf(0, $this->nachpruefen());
@@ -394,6 +396,7 @@ class Lichtsteuerung extends IPSModuleStrict
         $this->SetTimerInterval('Abgleich', self::ABGLEICH_MS);
         $this->anwesenheitBeobachten();
         $this->beobachten(AL_soll());
+        $this->referenzen();                                              // v12
         AL_timer();                                                       // läuft noch ein Melder-Licht?
         $this->SetStatus(IS_ACTIVE);
     }
@@ -472,6 +475,14 @@ class Lichtsteuerung extends IPSModuleStrict
         return $sse;
     }
 
+    // v12: Fremde Objekte, die die Lichtsteuerung benutzt, als Referenz melden (nur Anzeige in der Referenzsuche, ändert nichts an den Objekten)
+    private function referenzen(): void
+    {
+        $soll = LA_referenzen();
+        $ist = array_map('intval', $this->GetReferenceList());
+        foreach (array_diff($ist, $soll) as $id) $this->UnregisterReference((int) $id);
+        foreach (array_diff($soll, $ist) as $id) $this->RegisterReference((int) $id);
+    }
     // Tasten/Melder beobachten
     private function beobachten(array $soll): array
     {
