@@ -339,11 +339,11 @@ body.eingebettet .app{padding-top:10px}
 .score.lo{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .linkbtn{border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:0;text-decoration:underline}
 .tbl{overflow-x:auto}.tb-gesperrt td{opacity:.75}.ign{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.ign summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted)}.swatch[data-fav]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}.au-raeume{display:flex;flex-direction:column}
-.au-raum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 0;border-top:1px solid var(--line)}
+.au-raum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 0;border-top:1px solid var(--line)}
 .au-raum > b{flex:0 0 120px;font-size:14px;font-weight:600}
 .au-feld{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--muted)}
 .au-feld select{min-width:9em}
-.au-feld .au-pause select{width:13.5em;max-width:none}
+.au-feld .au-pause select{width:13em;max-width:none}.au-feld .au-pause select[data-act=b-sperre]{width:6em;min-width:0}   /* v72: Raumzeile wieder in einer Zeile */
 .au-pause{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}.au-pause select,.au-rt select{font-size:12px;padding:5px 8px;max-width:112px}.au-rt th{white-space:normal;vertical-align:bottom;line-height:1.25}.au-rt td,.au-rt th{padding-left:6px;padding-right:6px}
 .sel-sm{padding:5px 8px;font-size:12px;border-radius:8px}
 .uebern{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
@@ -462,6 +462,16 @@ td.na{color:var(--faint)}
 .rv-rb{padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
 .rv-lz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .rv-lz > span{flex:1;min-width:140px}.rv-lz select{font-size:12px;padding:5px 8px}
+/* v72: Bereich „Lampen“ */
+.lp-such{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:13px}
+.lp-raum{font-size:12px;font-weight:600;color:var(--muted);padding:10px 0 2px;display:flex;gap:6px;align-items:baseline}.lp-raum small{font-weight:400}
+.lp-z{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.lp-z .nm{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lp-z .nm b{font-weight:600}
+.lp-z select{font-size:12px;padding:5px 8px;max-width:150px}
+.lp-tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.lp-tag.warn{color:var(--warn);border-color:var(--warn)}
+.lp-neu{border:1px solid var(--warn);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}.lp-neu > b{font-size:13px}
+.lp-neu .lp-z:last-child{border-bottom:0}
 .rv-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .rv-form input{padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:13px;min-width:0;flex:1 1 160px}
 .rv-frage{padding:10px 12px;border-radius:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px;font-size:13px}

@@ -1,5 +1,5 @@
 <?php
-// Lichtsteuerung – Oberfläche v71
+// Lichtsteuerung – Oberfläche v72
 // Enthält die HTML-Oberfläche (gebaut aus symcon/oberflaeche/app.html). Liefert den Text an den WebHook.
 
 return <<<'LSHTML'
@@ -345,11 +345,11 @@ body.eingebettet .app{padding-top:10px}
 .score.lo{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .linkbtn{border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:0;text-decoration:underline}
 .tbl{overflow-x:auto}.tb-gesperrt td{opacity:.75}.ign{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.ign summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted)}.swatch[data-fav]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}.au-raeume{display:flex;flex-direction:column}
-.au-raum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 0;border-top:1px solid var(--line)}
+.au-raum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 0;border-top:1px solid var(--line)}
 .au-raum > b{flex:0 0 120px;font-size:14px;font-weight:600}
 .au-feld{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--muted)}
 .au-feld select{min-width:9em}
-.au-feld .au-pause select{width:13.5em;max-width:none}
+.au-feld .au-pause select{width:13em;max-width:none}.au-feld .au-pause select[data-act=b-sperre]{width:6em;min-width:0}   /* v72: Raumzeile wieder in einer Zeile */
 .au-pause{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}.au-pause select,.au-rt select{font-size:12px;padding:5px 8px;max-width:112px}.au-rt th{white-space:normal;vertical-align:bottom;line-height:1.25}.au-rt td,.au-rt th{padding-left:6px;padding-right:6px}
 .sel-sm{padding:5px 8px;font-size:12px;border-radius:8px}
 .uebern{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
@@ -468,6 +468,16 @@ td.na{color:var(--faint)}
 .rv-rb{padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
 .rv-lz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .rv-lz > span{flex:1;min-width:140px}.rv-lz select{font-size:12px;padding:5px 8px}
+/* v72: Bereich „Lampen“ */
+.lp-such{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:13px}
+.lp-raum{font-size:12px;font-weight:600;color:var(--muted);padding:10px 0 2px;display:flex;gap:6px;align-items:baseline}.lp-raum small{font-weight:400}
+.lp-z{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.lp-z .nm{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lp-z .nm b{font-weight:600}
+.lp-z select{font-size:12px;padding:5px 8px;max-width:150px}
+.lp-tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.lp-tag.warn{color:var(--warn);border-color:var(--warn)}
+.lp-neu{border:1px solid var(--warn);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}.lp-neu > b{font-size:13px}
+.lp-neu .lp-z:last-child{border-bottom:0}
 .rv-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .rv-form input{padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:13px;min-width:0;flex:1 1 160px}
 .rv-frage{padding:10px 12px;border-radius:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px;font-size:13px}
@@ -851,7 +861,7 @@ function karteSzenen(){
     <div class="sact">${mv('v', v.id, i, V.length)}<button class="btn sm" data-act="sz-ed" data-id="${esc(v.id)}">Bearbeiten</button></div></div>`).join('');
   return `<div class="card" id="k-szenen"><h3>Szenen</h3>
     <div class="sz-kopf"><p>Alle Szenen an einem Ort. Die Reihenfolge gilt für die Knöpfe oben und in den Räumen.</p><button class="btn sm primary" data-act="sz-neu">+ Neue Szene</button></div>${rows}
-    ${vw ? `<div class="au-row" style="margin-top:10px"><span>Weicher Übergang beim Schalten${hi('uebergang')}</span><div class="tabs" role="group" aria-label="Übergang">${[[0,'aus'],[400,'0,4 s'],[1000,'1 s'],[2000,'2 s']].map(([k,t]) => `<button data-act="uebergang" data-ms="${k}" aria-pressed="${vw.uebergang===k}">${t}</button>`).join('')}</div>${hb('uebergang')}</div>` : ''}</div>`;
+    ${vw ? `<div class="au-row" style="margin-top:10px"><span>Weicher Übergang${hi('uebergang')}</span><div class="tabs" role="group" aria-label="Übergang">${[[0,'aus'],[400,'0,4 s'],[1000,'1 s'],[2000,'2 s']].map(([k,t]) => `<button data-act="uebergang" data-ms="${k}" aria-pressed="${vw.uebergang===k}">${t}</button>`).join('')}</div>${hb('uebergang')}</div>` : ''}</div>`;
 }
 function karteGruppen(){
   if (!vw) return `<div class="card"><h3>Nachtlicht & Ausnahmen</h3><p>Lade …</p></div>`;
@@ -1006,7 +1016,7 @@ function erkennungInhalt(){
   else inhalt = `<div class="hint">${er.length} Vorschläge – Häkchen setzen, Raum wählen, übernehmen.</div>
     ${er.map((s, i) => { const cls = s.score >= 70 ? 'hi' : s.score >= 40 ? 'md' : 'lo';
       return `<div class="sugg"><input type="checkbox" data-act="er-check" data-i="${i}" ${s.checked ? 'checked' : ''} aria-label="${esc(s.name)} übernehmen">
-        <div><div class="nm">${esc(s.name)} <span class="sys">${SYS[s.sys] || esc(s.sys)}</span>${s.inNeu ? ' <span class="pill">in „Neu“</span>' : ''}</div><div class="path">${esc(s.pfad)} · ${esc(s.caps)}</div></div>
+        <div><div class="nm">${esc(s.name)} <span class="sys">${SYS[s.sys] || esc(s.sys)}</span>${s.inNeu ? ' <span class="pill">ohne Raum</span>' : ''}</div><div class="path">${esc(s.pfad)} · ${esc(s.caps)}</div></div>
         <div class="sugg-side"><span class="score ${cls}">${s.score} % Lampe</span><select data-act="er-raum" data-i="${i}" aria-label="Raum für ${esc(s.name)}"><option value="0">Raum wählen …</option>${kats.map(k => `<option value="${k.id}" ${k.id === s.raum ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select><button class="linkbtn" data-act="er-ignorieren" data-i="${i}">Ignorieren</button></div></div>`; }).join('')}
     <button class="btn primary" data-act="er-uebernehmen" style="align-self:flex-start">Ausgewählte übernehmen</button>`;
   if (Array.isArray(er)) inhalt += ignBlock(erIgn, 'er-wieder', 'Lampen');
@@ -1043,7 +1053,7 @@ function hueZeile(){
     <label class="check"><input type="checkbox" data-act="rv-zonen" ${rv.zonen ? 'checked' : ''}> Bereiche als Zonen in der Hue-App (z. B. ganzes Erdgeschoss schalten)</label>
     ${rv.zonen ? L('Zonen', h.zonen.filter(x => x.art !== 'gleich').map(x => `<li>„${esc(x.name)}“ · ${x.art === 'neu' ? 'neu' : 'anpassen'} · ${lam(x.lampen)}</li>`)) : ''}
     ${h.hinweise.length ? L('Hinweise', h.hinweise.map(t => `<li class="warn">${esc(t)}</li>`)) : ''}
-    <p class="hint">Schalter und Melder bleiben in ihren Hue-Räumen, Lampen in „Neu“ ebenso. Vorhandene Hue-Räume behalten ihre Kennung – Schalterregeln darauf laufen weiter.
+    <p class="hint">Schalter und Melder bleiben in ihren Hue-Räumen, Lampen ohne Raum ebenso. Vorhandene Hue-Räume behalten ihre Kennung – Schalterregeln darauf laufen weiter.
       Danach gehen Raum-Änderungen hier automatisch an die Bridge; Änderungen in der Hue-App zeigt diese Zeile an.</p>
     <div class="bsleiste"><button class="btn sm primary" data-act="rv-hue-ok">Angleichen</button><button class="btn sm" data-act="rv-hue-x">Abbrechen</button></div></div>`;
   return z;
@@ -1051,23 +1061,21 @@ function hueZeile(){
 function karteRaeume(){
   const S = vw && vw.struktur;
   if (!S) return `<div class="card" id="k-raeume"><h3>Räume</h3><p class="hint">Noch nicht geladen.</p></div>`;
-  const raumOpt = mitNeu => S.bereiche.map(b => `<optgroup label="${esc(b.name)}">${b.raeume.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</optgroup>`).join('') + (mitNeu ? '<option value="0">„Neu“ (ohne Raum)</option>' : '');
   const anz = n => `${n} ${n === 1 ? 'Lampe' : 'Lampen'}`;
-  const zeile = l => `<div class="rv-lz"><span>${esc(l.name)}${l.sys ? `<span class="sys">${SYS[l.sys] || esc(l.sys)}</span>` : ''}${l.weg ? ' <span class="warn">Gerät fehlt</span>' : ''}</span>
-      <select data-act="rv-lampe" data-id="${l.id}" aria-label="${esc(l.name)} verschieben nach"><option value="" selected>verschieben nach …</option>${raumOpt(true)}</select></div>`;
+  const zeile = l => `<div class="rv-lz"><span>${esc(l.name)}${l.sys ? `<span class="sys">${SYS[l.sys] || esc(l.sys)}</span>` : ''}${l.weg ? ' <span class="warn">Gerät fehlt</span>' : ''}</span></div>`;   // v72: verschieben im Bereich „Lampen“
   const raumBlock = (r, b) => {
     const offen = rv.offen === r.id;
     let unten = '';
     if (offen) {
       if (rv.umb === r.id) unten = `<div class="rv-form"><input type="text" id="rv-name" maxlength="40" value="${esc(r.name)}" aria-label="Neuer Name für ${esc(r.name)}"><button class="btn sm primary" data-act="rv-umb-ok" data-id="${r.id}">Speichern</button><button class="btn sm" data-act="rv-x">Abbrechen</button></div>`;
-      else if (rv.loesch === r.id) unten = `<div class="rv-frage"><b>Raum „${esc(r.name)}“ löschen?</b><span class="hint">${r.lampen.length ? `${anz(r.lampen.length)} ${r.lampen.length === 1 ? 'kommt' : 'kommen'} nach „Neu“ – von dort kannst du sie einem anderen Raum geben.` : 'Der Raum ist leer.'} Szenen-Werte dieses Raums gehen verloren.</span>
+      else if (rv.loesch === r.id) unten = `<div class="rv-frage"><b>Raum „${esc(r.name)}“ löschen?</b><span class="hint">${r.lampen.length ? `${anz(r.lampen.length)} ${r.lampen.length === 1 ? 'steht' : 'stehen'} danach unter „Lampen“ ohne Raum – dort kannst du sie einem anderen Raum geben.` : 'Der Raum ist leer.'} Szenen-Werte dieses Raums gehen verloren.</span>
           <div class="bsleiste"><button class="btn sm danger" data-act="rv-del-ok" data-id="${r.id}">Löschen</button><button class="btn sm" data-act="rv-x">Abbrechen</button></div></div>`;
       else unten = `<div class="bsleiste"><button class="btn sm" data-act="rv-umb" data-id="${r.id}">Umbenennen</button>
           <select data-act="rv-bereich" data-id="${r.id}" aria-label="Bereich von ${esc(r.name)}">${S.bereiche.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>Bereich: ${esc(x.name)}</option>`).join('')}</select>
           <button class="btn sm danger" data-act="rv-del" data-id="${r.id}">Löschen</button></div>`;
     }
     return `<div class="rv-raum ${offen ? 'offen' : ''}"><button class="rv-rk" data-act="rv-auf" data-id="${r.id}" aria-expanded="${offen}"><span class="rn">${esc(r.name)}</span><small>${anz(r.lampen.length)}</small><span class="ch" aria-hidden="true">›</span></button>
-      ${offen ? `<div class="rv-rb">${r.lampen.map(zeile).join('') || '<p class="hint">Noch keine Lampen – über „verschieben nach …“ bei einer anderen Lampe oder oben bei „Neue Lampen“ zuordnen.</p>'}${unten}</div>` : ''}</div>`;
+      ${offen ? `<div class="rv-rb">${r.lampen.map(zeile).join('') || '<p class="hint">Noch keine Lampen – im Bereich „Lampen“ einem Raum zuordnen.</p>'}${unten}</div>` : ''}</div>`;
   };
   const bb = S.bereicheBearbeitbar;                                      // v60: Bereiche in der Oberfläche verwalten (nach Stufe A)
   const bKopf = b => rv.bUmb === b.id
@@ -1077,7 +1085,15 @@ function karteRaeume(){
   const bereich = b => `<div class="rv-sek"><div class="rv-bk"><b>${esc(b.name)}</b><span class="bsleiste">${bb ? `<button class="btn sm" data-act="rv-b-umb" data-id="${b.id}">Umbenennen</button><button class="btn sm" data-act="rv-b-del" data-id="${b.id}">Löschen</button>` : ''}<button class="btn sm" data-act="rv-neu" data-id="${b.id}">+ Raum</button></span></div>${bb ? bKopf(b) : ''}
     ${rv.neuIn === b.id ? `<div class="rv-form"><input type="text" id="rv-name" maxlength="40" placeholder="Name, z. B. Gästezimmer" aria-label="Name des neuen Raums in ${esc(b.name)}"><button class="btn sm primary" data-act="rv-neu-ok" data-id="${b.id}">Anlegen</button><button class="btn sm" data-act="rv-x">Abbrechen</button></div>` : ''}
     ${b.raeume.map(r => raumBlock(r, b)).join('') || '<p class="hint">Noch keine Räume.</p>'}</div>`;
-  const neu = S.neu.length ? `<div class="rv-sek"><div class="rv-bk"><b>In „Neu“ (ohne Raum)</b></div>${S.neu.map(zeile).join('')}</div>` : '';
+  return `<div class="card" id="k-raeume"><h3>Räume</h3>
+    <div class="rv-sek">${hueZeile()}</div>
+    ${S.bereiche.map(bereich).join('')}
+    ${bb ? (rv.bNeu ? `<div class="rv-sek"><div class="rv-form"><input type="text" id="rv-bname" maxlength="40" placeholder="Name, z. B. Garten" aria-label="Name des neuen Bereichs"><button class="btn sm primary" data-act="rv-b-neu-ok">Anlegen</button><button class="btn sm" data-act="rv-x">Abbrechen</button></div></div>`
+                     : `<div class="rv-sek"><button class="btn sm" data-act="rv-b-neu" style="align-self:flex-start">+ Bereich</button></div>`) : ''}
+    </div>`;
+}
+// v72: „Einrichten & Aufräumen“ (zieht mit in den Bereich „Lampen“)
+function einrichtenInhalt(){
   let ein;
   if (rv.ein === 'laeuft') ein = '<div class="pend">Prüfe …</div>';
   else if (rv.ein && rv.ein.punkte) {
@@ -1087,15 +1103,37 @@ function karteRaeume(){
       ${rv.ein.offen && rv.ein.offen.length ? `<p class="hint">Bitte selbst entscheiden:</p><ul class="rv-pkt">${rv.ein.offen.map(t => `<li class="warn">${esc(t)}</li>`).join('')}</ul>` : ''}
       <div class="bsleiste">${tun.length ? '<button class="btn sm primary" data-act="rv-ein-ok">In Ordnung bringen</button>' : ''}<button class="btn sm" data-act="rv-ein">Erneut prüfen</button></div>
       ${tun.length ? '<p class="hint">Vorher wird alles gesichert. Geändert wird nur unter der Lichtsteuerung.</p>' : ''}`;
-  } else ein = `<p class="hint">Prüft doppelte Lampen, Lampen in Raum und „Neu“, Namen wie in der Hue-App und Datenreste. Zeigt erst eine Liste, ändert nichts.</p><button class="btn sm" data-act="rv-ein" style="align-self:flex-start">Prüfen</button>`;
-  return `<div class="card" id="k-raeume"><h3>Räume</h3>
-    <div class="rv-sek">${hueZeile()}</div>
+  } else ein = `<p class="hint">Prüft doppelte Lampen, Lampen gleichzeitig in einem Raum und ohne Raum, Namen wie in der Hue-App und Datenreste. Zeigt erst eine Liste, ändert nichts.</p><button class="btn sm" data-act="rv-ein" style="align-self:flex-start">Prüfen</button>`;
+  return ein;
+}
+// v72: eigener Bereich „Lampen“ – neue Lampen, ohne Raum, alle Lampen nach Raum (Raum ändern = verschieben), Einrichten & Aufräumen
+const lp = {suche: ''};
+function lpRaumOpt(S, sel){
+  return (sel ? '' : '<option value="" selected>Raum wählen …</option>') + S.bereiche.map(b => `<optgroup label="${esc(b.name)}">${b.raeume.map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>`).join('')
+    + (sel ? '<option value="0">ohne Raum</option>' : '');
+}
+function lpZeile(S, l, raumId){
+  const weg = new Set(data.raeume.flatMap(r => r.lampen.filter(x => x.erreichbar === false).map(x => +x.id)));
+  const nacht = (vw.nacht || []).map(Number), aus = (vw.ausnahmen || []).map(Number);
+  const tags = (l.weg ? '<span class="lp-tag warn">Gerät fehlt</span>' : '') + (weg.has(+l.id) ? '<span class="lp-tag warn">ohne Verbindung</span>' : '')
+    + (nacht.includes(+l.id) ? '<span class="lp-tag">🌙 Nachtlicht</span>' : '') + (aus.includes(+l.id) ? '<span class="lp-tag">bleibt bei „Alles aus“ an</span>' : '');
+  return `<div class="lp-z"><span class="nm"><b>${esc(l.name)}</b>${l.sys ? `<span class="sys">${SYS[l.sys] || esc(l.sys)}</span>` : ''}${tags}</span>
+    <select data-act="rv-lampe" data-id="${l.id}" aria-label="Raum von ${esc(l.name)}">${lpRaumOpt(S, raumId)}</select></div>`;
+}
+function lpListe(S){
+  const q = lp.suche.trim().toLowerCase(), passt = (l, r) => !q || l.name.toLowerCase().includes(q) || r.name.toLowerCase().includes(q);
+  const html = S.bereiche.flatMap(b => b.raeume.map(r => { const L = r.lampen.filter(l => passt(l, r)); return L.length
+    ? `<div class="lp-raum">${esc(r.name)} <small>· ${esc(b.name)}</small></div>${L.map(l => lpZeile(S, l, r.id)).join('')}` : ''; })).join('');
+  return html || `<p class="hint">${q ? 'Keine Lampe gefunden.' : 'Noch keine Lampen in Räumen.'}</p>`;
+}
+function karteLampen(){
+  const S = vw && vw.struktur;
+  if (!S) return `<div class="card" id="k-lampen"><h3>Lampen</h3><p class="hint">Noch nicht geladen.</p></div>`;
+  return `<div class="card" id="k-lampen"><h3>Lampen</h3>
     <div class="rv-sek"><div class="rv-bk"><b>Neue Lampen</b></div>${erkennungInhalt()}</div>
-    ${S.bereiche.map(bereich).join('')}
-    ${bb ? (rv.bNeu ? `<div class="rv-sek"><div class="rv-form"><input type="text" id="rv-bname" maxlength="40" placeholder="Name, z. B. Garten" aria-label="Name des neuen Bereichs"><button class="btn sm primary" data-act="rv-b-neu-ok">Anlegen</button><button class="btn sm" data-act="rv-x">Abbrechen</button></div></div>`
-                     : `<div class="rv-sek"><button class="btn sm" data-act="rv-b-neu" style="align-self:flex-start">+ Bereich</button></div>`) : ''}
-    ${neu}
-    <div class="rv-sek"><div class="rv-bk"><b>Einrichten &amp; Aufräumen</b></div>${ein}</div></div>`;
+    ${S.neu.length ? `<div class="rv-sek"><div class="lp-neu"><b>${S.neu.length === 1 ? '1 Lampe' : S.neu.length + ' Lampen'} ohne Raum</b>${S.neu.map(l => lpZeile(S, l, 0)).join('')}</div></div>` : ''}
+    <div class="rv-sek"><input type="search" class="lp-such" data-act="lp-suche" value="${esc(lp.suche)}" placeholder="Lampe suchen …" aria-label="Lampe suchen"><div class="lp-l">${lpListe(S)}</div></div>
+    <div class="rv-sek"><div class="rv-bk"><b>Einrichten &amp; Aufräumen</b></div>${einrichtenInhalt()}</div></div>`;
 }
 // "16:26" + 30 min -> "16:56"
 function uhrPlus(hm, min){ const m = /^(\d{1,2}):(\d{2})$/.exec(hm || ''); if (!m) return '–'; let t = (+m[1] * 60 + +m[2] + min + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
@@ -1145,7 +1183,7 @@ function anwesenheitWahl(a){
     <div class="avl">${avListe(a)}</div>
     <div class="bsleiste">${a.anwesenheit ? '<button class="btn sm" data-act="av-wahl" data-id="0">Keine Variable</button>' : ''}<button class="btn sm" data-act="av-auf">Schließen</button></div></div>`;
 }
-// v71: Texte verständlicher, Tageszeit statt Phase, klarere Beschriftungen. v70: ?-Hilfe – alle Texte an einer Stelle (Liste zum Gegenlesen: docs/Hilfe-Texte.md). hi(k, n) = Knopf, hb(k, n) = Text, nur wenn offen.
+// v72: kürzere Beschriftungen am PC (keine Umbrüche), eigener Bereich „Lampen“ (Neue Lampen, ohne Raum, verschieben, Einrichten). v71: Texte verständlicher, Tageszeit statt Phase, klarere Beschriftungen. v70: ?-Hilfe – alle Texte an einer Stelle (Liste zum Gegenlesen: docs/Hilfe-Texte.md). hi(k, n) = Knopf, hb(k, n) = Text, nur wenn offen.
 // n unterscheidet gleiche Stellen (z. B. je Raum). Am Computer zeigt der title den Text auch beim Darüberfahren.
 const HILFE = {
   uebergang: 'Das Licht geht sanft an und aus, statt plötzlich zu springen. Hier stellst du ein, wie lange das dauert. Das klappt bei Hue-Lampen und RGBW-868-Streifen. Govee-Lampen und einfache Schalter springen immer sofort.',
@@ -1161,7 +1199,7 @@ const HILFE = {
   guteNacht: '„Gute Nacht“ schaltet alles aus – bis auf ein schwaches Nachtlicht, damit man noch den Weg findet. Das Nachtlicht geht nach der hier eingestellten Zeit von selbst aus. Welche Lampen Nachtlicht sind, legst du unter „Nachtlicht & Ausnahmen“ fest.',
   raumAuto: 'Ist der Schalter aus, ändert die Automatik in diesem Raum nie etwas. Du schaltest ihn dann nur noch selbst – per Schalter an der Wand oder hier in der App.',
   selbst: 'Soll der Raum von allein angehen, auch wenn vorher kein Licht brannte?<br><b>abends:</b> Zu Beginn des Abends geht das Licht an, zur Nacht wieder aus.<br><b>morgens (Mo–Fr):</b> An Werktagen geht es zu Beginn des Morgens an, sobald der Tag beginnt, wieder aus.<br>Nur wenn jemand zu Hause ist und für die Tageszeit eine Szene gewählt ist.',
-  pause: 'Du hast das Licht selbst verstellt – per Schalter an der Wand oder in der App? Dann hält sich die Automatik so lange heraus, und auch der Bewegungsmelder schaltet hier nichts. Danach gilt:<br><b>dann so lassen</b> – dein Licht bleibt.<br><b>dann wieder Szene der Automatik</b> – der Raum bekommt wieder die Szene, die die Automatik für ihn vorsieht (nur wenn noch Licht brennt).',
+  pause: 'Du hast das Licht selbst verstellt – per Schalter an der Wand oder in der App? Dann hält sich die Automatik so lange heraus, und auch der Bewegungsmelder schaltet hier nichts. Danach gilt:<br><b>so lassen</b> – dein Licht bleibt.<br><b>zurück zur Automatik</b> – der Raum bekommt wieder die Szene, die die Automatik für ihn vorsieht (nur wenn noch Licht brennt).',
   tbSchaltet: 'Welche Räume oder Lampen diese Taste schaltet. Jede Taste kann andere haben – zum Beispiel Taste 1 das Wohnzimmer, Taste 2 die Küche.',
   tbArten: 'Eine Taste kann drei Dinge tun: <b>kurz</b> – einmal antippen. <b>lang</b> – etwa eine Sekunde drücken und loslassen. <b>gehalten</b> – gedrückt halten, z. B. um heller oder dunkler zu dimmen, bis du loslässt. Nicht jeder Schalter kann alle drei.',
   tbWechsel: 'Mit einer Taste mehrere Szenen durchschalten: 1. Druck hell, 2. Druck gemütlich, 3. Druck wieder hell … „Wieder beim 1. Druck“ legt fest, wann es wieder von vorn losgeht – zum Beispiel, wenn du 30 Sekunden nichts drückst.<br>„Szene der Automatik“ ist die Szene, die die Automatik gerade für diese Tageszeit vorsieht. Ist dort keine gewählt, wird dieser Schritt übersprungen.',
@@ -1275,7 +1313,7 @@ function karteAutomatik(){
           <div class="au-feld"><span>Von allein einschalten${hi('selbst', r.id)}</span>${selbst(r)}</div>
           ${a.heimArt === 'szene' ? `<label class="check">${cb(r,'heim')} Beim Heimkommen an</label>` : ''}
           <div class="au-feld"><span>Ruhe nach Bedienung von Hand${hi('pause', r.id)}</span><div class="au-pause"><select data-act="b-sperre" data-raum="${r.id}" aria-label="Ruhe nach Bedienung von Hand ${esc(r.name)}">${[15, 30, 60, 120, 240].map(w => `<option value="${w}" ${w === e.sperre ? 'selected' : ''}>${w < 60 ? w + ' min' : w / 60 + ' h'}</option>`).join('')}</select>
-            <select data-act="b-rueck" data-raum="${r.id}" aria-label="Danach ${esc(r.name)}"><option value="0" ${e.rueck ? '' : 'selected'}>dann so lassen</option><option value="1" ${e.rueck ? 'selected' : ''}>dann wieder Szene der Automatik</option></select></div></div>${hb('raumAuto', r.id)}${hb('selbst', r.id)}${hb('pause', r.id)}</div>`; }).join('')}</div></div>
+            <select data-act="b-rueck" data-raum="${r.id}" aria-label="Danach ${esc(r.name)}"><option value="0" ${e.rueck ? '' : 'selected'}>so lassen</option><option value="1" ${e.rueck ? 'selected' : ''}>zurück zur Automatik</option></select></div></div>${hb('raumAuto', r.id)}${hb('selbst', r.id)}${hb('pause', r.id)}</div>`; }).join('')}</div></div>
   </div>`;
 }
 /* ================= Schalter & Sensoren (nur Anzeige) ================= */
@@ -1482,8 +1520,8 @@ function melderBelegen(g){
     <div class="label" style="margin-top:4px">Bei Bewegung – je Tageszeit${hi('melderLicht')}</div>${hb('melderLicht')}
     <div class="tbl"><table class="tm"><thead><tr><th>Tageszeit</th><th>Licht</th>${eigen ? '<th>Helligkeit</th><th>Lichtfarbe</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table></div>
     <div class="au-row"><span>Nur wenn${hi('melderDunkel')}</span><select data-act="tm-sel" data-id="${esc(g.id)}" data-art="dunkel">${tbOptionen([['', 'immer'], ['5', 'dunkler als 5 lx'], ['10', 'dunkler als 10 lx'], ['30', 'dunkler als 30 lx'], ['100', 'dunkler als 100 lx']], M.dunkel)}</select>${hb('melderDunkel')}</div>
-    <div class="au-row"><span>Licht aus, wenn niemand mehr da ist${hi('melderAus')}</span><div class="aus-frei"><span>nach</span><input type="number" min="1" max="999" step="1" inputmode="numeric" value="${esc(M.ausZahl)}" data-act="tm-zahl" data-id="${esc(g.id)}" aria-label="Dauer" ${M.ausEinheit === 'nie' ? 'disabled' : ''}><select data-act="tm-sel" data-id="${esc(g.id)}" data-art="ausEinheit" aria-label="Einheit">${tbOptionen([['s', 'Sekunden'], ['min', 'Minuten'], ['nie', 'nie ausschalten']], M.ausEinheit)}</select></div>${hb('melderAus')}</div>
-    <div class="au-row"><span>Nur per Melder (z. B. Schrank)${hi('melderImmer')}</span><input type="checkbox" class="au-cb" data-act="tm-cb" data-id="${esc(g.id)}" data-art="immer" ${M.immer ? 'checked' : ''} aria-label="Nur per Melder">${hb('melderImmer')}</div>
+    <div class="au-row"><span>Licht aus${hi('melderAus')}</span><div class="aus-frei"><span>nach</span><input type="number" min="1" max="999" step="1" inputmode="numeric" value="${esc(M.ausZahl)}" data-act="tm-zahl" data-id="${esc(g.id)}" aria-label="Dauer" ${M.ausEinheit === 'nie' ? 'disabled' : ''}><select data-act="tm-sel" data-id="${esc(g.id)}" data-art="ausEinheit" aria-label="Einheit">${tbOptionen([['s', 'Sekunden'], ['min', 'Minuten'], ['nie', 'nie ausschalten']], M.ausEinheit)}</select>${M.ausEinheit === 'nie' ? '' : '<span>ohne Bewegung</span>'}</div>${hb('melderAus')}</div>
+    <div class="au-row"><span>Nur per Melder${hi('melderImmer')}</span><input type="checkbox" class="au-cb" data-act="tm-cb" data-id="${esc(g.id)}" data-art="immer" ${M.immer ? 'checked' : ''} aria-label="Nur per Melder"><span class="hint">z. B. Schrank, Abstellraum</span>${hb('melderImmer')}</div>
     ${geraetLog(g)}
     ${tbFuss(g, E)}</div>`;
 }
@@ -1681,7 +1719,8 @@ function verwaltung(){
     ${klapp(karteGruppen(), vw ? `${n(vw.nacht.length, 'Nachtlicht-Lampe', 'Nachtlicht-Lampen')} · ${n(vw.ausnahmen.length, 'Ausnahme', 'Ausnahmen')}` : '')}
     <div class="label adm-gr">Einrichtung</div>
     ${klapp(karteHue(), `${vw && vw.bridge ? (vw.bridge.eigen ? 'gekoppelt · ' : '<span class="warn">nicht gekoppelt</span> · ') : ''}Gruppen · fremde Szenen${hueW ? ` · <span class="warn">${n(hueW, 'Gruppe', 'Gruppen')} mit Abweichung</span>` : ''}`)}
-    ${klapp(karteRaeume(), vw && vw.struktur ? (() => { const R = vw.struktur.bereiche.flatMap(b => b.raeume); return `${n(R.length, 'Raum', 'Räume')} · ${n(R.reduce((x, r) => x + r.lampen.length, 0), 'Lampe', 'Lampen')}${vw.struktur.neu.length ? ` · <span class="warn">${vw.struktur.neu.length} in „Neu“</span>` : ''}`; })() : 'Räume und neue Lampen')}
+    ${klapp(karteLampen(), vw && vw.struktur ? (() => { const S = vw.struktur, N = S.bereiche.flatMap(b => b.raeume).reduce((x, r) => x + r.lampen.length, 0) + S.neu.length; return `${n(N, 'Lampe', 'Lampen')}${S.neu.length ? ` · <span class="warn">${S.neu.length} ohne Raum</span>` : ''}`; })() : 'Lampen')}
+    ${klapp(karteRaeume(), vw && vw.struktur ? (() => { const S = vw.struktur, R = S.bereiche.flatMap(b => b.raeume); return `${n(R.length, 'Raum', 'Räume')} in ${n(S.bereiche.length, 'Bereich', 'Bereichen')}`; })() : 'Räume und Bereiche')}
     ${klapp(karteDarstellung(), ({dunkel:'Dunkel', hell:'Hell', auto:'Automatisch', ips:'wie IP-Symcon'}[design] || '') + (schein ? ' · Lichtschein an' : ''))}
 
   </div>`;
@@ -1964,7 +2003,7 @@ async function verwaltungKlick(el, a){
       if (t === 'szenen' && ui.hueTeile[t]) { render(); if (!bsd) { await ladenBridge(); render(); } }
       return; }
     case 'a-gruppen': { const z = document.getElementById('k-gruppen'); if (z) z.scrollIntoView({block:'start', behavior:'smooth'}); return; }
-    case 'a-erkennung': { ui.klapp = 'k-raeume'; ui.sprung = 'k-raeume'; break; }
+    case 'a-erkennung': { ui.klapp = 'k-lampen'; ui.sprung = 'k-lampen'; break; }
     // v58: Räume verwalten
     case 'rv-auf': { const i = +id; rv.offen = rv.offen === i ? null : i; rv.umb = rv.loesch = null; break; }
     case 'rv-x': { rv.umb = rv.loesch = rv.neuIn = rv.bUmb = rv.bDel = null; rv.bNeu = false; break; }
@@ -2256,6 +2295,7 @@ document.addEventListener('input', e => {
   if (a === 'bv-adresse') { bv.adresse = el.value; return; }
   if (a === 'mh-suche') { const f = el.dataset.feld; mh[f === 'bew' ? 'sb' : 'sl'] = el.value; const box = document.querySelector(`.avl[data-liste="${f}"]`); if (box) box.innerHTML = mhListe(f); return; }
   if (a === 'mh-name') { mh.name = el.value; return; }
+  if (a === 'lp-suche') { lp.suche = el.value; const box = document.querySelector('.lp-l'); if (box && vw && vw.struktur) box.innerHTML = lpListe(vw.struktur); return; }   // v72
   if (a === 'sz-suche') { sz.suche = el.value; const box = document.querySelector('.sz-l'); if (box) box.innerHTML = szListe(el.dataset.k); return; }
   if (a === 'av-suche') { av.suche = el.value; const box = document.querySelector('.avl'); if (box && vw && vw.automatik) box.innerHTML = avListe(vw.automatik); return; }
   if (!m.ed) return;
