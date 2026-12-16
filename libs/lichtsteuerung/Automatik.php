@@ -1,5 +1,7 @@
 <?php
-// Lichtsteuerung – Automatik v1.18 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Automatik v1.19 (Bibliothek des Moduls IPSLight)
+// v1.19: Sonnenaufgang/-untergang wahlweise aus einer Variable ('sonne' => ['auf' => VarID, 'unter' => VarID], 0 = Standort wie bisher):
+//        Variablen der Standort-Instanz (Dämmerung, Offsets) oder jede andere Integer-Variable mit Unix-Zeit. Fehlt sie, gilt der Standort.
 // v1.18: kein IPS_LogMessage-Rückfall mehr (Store-Regeln).
 // Tagesphasen, Anwesenheit, Rückkehr-Licht, Gute Nacht. Minuten-Takt und Anwesenheits-Nachricht kommen von der Kern-Instanz (LA_dienst).
 // v1.17: Eigene Phasen mit fester Uhrzeit (eine für alle Tage, 'eigene' => [[id, n, zeit]]), Grundphasen umbenennbar ('namen'),
@@ -29,7 +31,9 @@ function AU_standard(): array
             // Beim Heimkommen im Dunkeln (Morgen, Abend, Nacht): nichts | szene | eigen. null = aus „heim“ (ältere Version) ableiten
             'heimArt' => null,
             // v1.17: eigene Phasen, Namen der Grundphasen, Szene beim Heimkommen je Phase
-            'eigene' => [], 'namen' => [], 'heimSzene' => []];
+            'eigene' => [], 'namen' => [], 'heimSzene' => [],
+            // v1.19: Sonnenzeiten aus Variable (0 = Standort)
+            'sonne' => ['auf' => 0, 'unter' => 0]];
 }
 function AU_daten(?array $neu = null): array
 {
@@ -46,6 +50,7 @@ function AU_daten(?array $neu = null): array
     if (!is_array($d['raeume'])) $d['raeume'] = [];
     if (!is_array($d['we'])) $d['we'] = [];
     foreach (['eigene', 'namen', 'heimSzene'] as $k) if (!is_array($d[$k])) $d[$k] = [];
+    $d['sonne'] = ['auf' => (int)(((array)$d['sonne'])['auf'] ?? 0), 'unter' => (int)(((array)$d['sonne'])['unter'] ?? 0)];
     return $d;
 }
 // ================= Mo–Fr / Sa–So (v1.11) =================
@@ -152,8 +157,10 @@ function AU_koordinaten(int $i): ?array
 }
 function AU_sonne(): array
 {
-    static $s = null;
-    if ($s !== null) return $s;
+    static $s = null, $schluessel = null;
+    $w = AU_daten()['sonne']; $sk = $w['auf'] . '|' . $w['unter'];        // nach einer Änderung der Auswahl neu bestimmen
+    if ($s !== null && $schluessel === $sk) return $s;
+    $schluessel = $sk;
     $auf = strtotime('today 08:00'); $unter = strtotime('today 17:00'); $quelle = '';
     $i = AU_standort();
     if ($i) {
@@ -167,7 +174,34 @@ function AU_sonne(): array
             if (is_int($info['sunrise'] ?? null) && is_int($info['sunset'] ?? null)) { $auf = $info['sunrise']; $unter = $info['sunset']; $quelle = 'Standort (berechnet)'; }
         }
     }
-    return $s = ['auf' => $auf, 'unter' => $unter, 'standort' => $quelle !== '', 'quelle' => $quelle, 'instanz' => $i > 0];
+    $std = ['auf' => $auf, 'unter' => $unter]; $var = ['auf' => null, 'unter' => null];
+    foreach (['auf', 'unter'] as $k) if ($w[$k] > 0) {                     // v1.19: gewählte Variable – nur wenn sie eine Uhrzeit liefert
+        $t = AU_sonneVar($w[$k]);
+        $var[$k] = ['id' => $w[$k], 'n' => IPS_VariableExists($w[$k]) ? IPS_GetName($w[$k]) : '', 'fehlt' => $t === null];
+        if ($t !== null) { if ($k === 'auf') $auf = $t; else $unter = $t; }
+    }
+    return $s = ['auf' => $auf, 'unter' => $unter, 'standort' => $quelle !== '', 'quelle' => $quelle, 'instanz' => $i > 0, 'std' => $std, 'var' => $var];
+}
+// v1.19: Uhrzeit einer Integer-Variable (Unix-Zeit) auf heute übertragen; null = gibt es nicht / kein Integer / kein Wert
+function AU_sonneVar(int $v): ?int
+{
+    if ($v <= 0 || !IPS_VariableExists($v) || (int)IPS_GetVariable($v)['VariableType'] !== 1) return null;
+    $t = (int)GetValue($v);
+    return $t > 0 ? strtotime('today ' . date('H:i', $t)) : null;
+}
+// v1.19: Auswahl für die Oberfläche – Integer-Variablen der Standort-Instanz außer Sonnenauf-/-untergang (die sind „Standort“)
+function AU_sonneWahl(): array
+{
+    $i = AU_standort(); $l = [];
+    if (!$i) return $l;
+    foreach (IPS_GetChildrenIDs($i) as $v) {
+        if (!IPS_VariableExists($v) || (int)IPS_GetVariable($v)['VariableType'] !== 1) continue;
+        if (in_array(IPS_GetObject($v)['ObjectIdent'], ['Sunrise', 'Sunset'], true)) continue;
+        $t = AU_sonneVar($v);
+        $l[] = ['id' => $v, 'n' => IPS_GetName($v), 'zeit' => $t ? date('H:i', $t) : ''];
+    }
+    usort($l, fn($a, $b) => strcmp($a['zeit'] ?: '99', $b['zeit'] ?: '99'));
+    return $l;
 }
 function AU_uhr(string $hm, int $tag): int
 {
@@ -591,7 +625,9 @@ function Automatik_Einstellungen(): array
             'we' => (fn($w) => ['morgen' => $w['morgen'], 'nacht' => $w['nacht'], 'tagVersatz' => (int)$w['tagVersatz'], 'abendVersatz' => (int)$w['abendVersatz'], 'szenen' => $w['szenen']])(AU_satz($d, true)),
             'heimArt' => $d['heimArt'], 'gnMinuten' => (int)$d['gnMinuten'], 'raeume' => (object)$raeume,
             'phase' => $ph['name'], 'phaseKey' => $ph['phase'], 'naechste' => $ph['naechsteName'] . ' ab ' . $ph['naechsteUm'],
-            'sonne' => ['auf' => date('H:i', $so['auf']), 'unter' => date('H:i', $so['unter']), 'standort' => $so['standort']],
+            'sonne' => ['auf' => date('H:i', $so['auf']), 'unter' => date('H:i', $so['unter']), 'standort' => $so['standort'],
+                        'std' => ['auf' => date('H:i', $so['std']['auf']), 'unter' => date('H:i', $so['std']['unter'])],
+                        'var' => $so['var'], 'wahl' => AU_sonneWahl()],
             'plan' => array_map(fn($t) => date('H:i', $t), $g),
             'phasen' => array_map(fn($k, $p) => ['k' => (string)$k, 'n' => $p['n'], 'zu' => $p['zu'], 'eigen' => $p['eigen'], 'zeit' => $p['zeit'] ?? null], array_keys(AU_phasen($d)), AU_phasen($d)),
             'leiste' => AU_leiste($d),
@@ -647,6 +683,11 @@ function Automatik_EinstellungSetzen(array $w): array
         $v = (string)$w['heimSzene'];
         if ($v !== '' && $v !== 'nichts' && !SZ_vorlage($v)) return ['fehler' => ['Unbekannte Vorlage']];
         if ($v === '') unset($d['heimSzene'][$w['phase']]); else $d['heimSzene'][$w['phase']] = $v;
+    }
+    foreach (['auf', 'unter'] as $k) if (array_key_exists('sonne_' . $k, $w)) {   // v1.19: Sonnenzeit aus Variable, 0 = Standort
+        $v = (int)$w['sonne_' . $k];
+        if ($v !== 0 && (!IPS_VariableExists($v) || (int)IPS_GetVariable($v)['VariableType'] !== 1)) return ['fehler' => ['Bitte eine Zahl-Variable mit Uhrzeit wählen']];
+        $d['sonne'][$k] = $v;
     }
     if (array_key_exists('aktiv', $w))    $d['aktiv'] = (bool)$w['aktiv'];
     if (array_key_exists('umkehren', $w)) $d['umkehren'] = (bool)$w['umkehren'];

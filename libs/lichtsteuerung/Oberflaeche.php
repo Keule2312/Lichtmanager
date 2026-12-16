@@ -1,5 +1,5 @@
 <?php
-// Lichtsteuerung – Oberfläche v68
+// Lichtsteuerung – Oberfläche v69
 // Enthält die HTML-Oberfläche (gebaut aus symcon/oberflaeche/app.html). Liefert den Text an den WebHook.
 
 return <<<'LSHTML'
@@ -274,8 +274,6 @@ body.eingebettet .app{padding-top:10px}
   .room-head{flex-wrap:wrap}
   .ctl .sw{flex-wrap:wrap;gap:6px;grid-column:2/4}.ctl .sw + span{display:none}.ctl .swatch{width:28px;height:28px}   /* v65: Tupfer rund (flex:none), Zeile nutzt auch die leere 3. Spalte */
   .au-raum > b{flex-basis:100%}
-  .au-row{flex-direction:column;align-items:flex-start;gap:4px}.au-row > span:first-child{flex:none}
-  .au-feld{flex-direction:column;align-items:flex-start;gap:4px}
   .tb{margin-left:0}
   .tb-leer{display:none}
   .tb thead{display:none}
@@ -399,6 +397,11 @@ body.eingebettet .app{padding-top:10px}
 .au-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:13px}
 .au-row > span:first-child{flex:0 0 170px;color:var(--muted)}
 .au-row input[type=number]{width:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2)}
+/* v69: Handy – Beschriftung über dem Feld. Muss NACH .au-row/.au-feld stehen, sonst gewinnt flex:0 0 170px (= 170 px Höhe) */
+@media (max-width:520px){
+  .au-row{flex-direction:column;align-items:flex-start;gap:4px}.au-row > span:first-child{flex:none}
+  .au-feld{flex-direction:column;align-items:flex-start;gap:4px}
+}
 .au-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 16px}
 .au-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .au-grid input,.au-grid select{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);font-size:13px;color:var(--fg)}
@@ -1136,6 +1139,33 @@ function anwesenheitWahl(a){
     <div class="avl">${avListe(a)}</div>
     <div class="bsleiste">${a.anwesenheit ? '<button class="btn sm" data-act="av-wahl" data-id="0">Keine Variable</button>' : ''}<button class="btn sm" data-act="av-auf">Schließen</button></div></div>`;
 }
+// v69: Sonnenzeiten – Standort von IP-Symcon oder eine Variable (Unix-Zeit)
+const sz = {offen: '', suche: ''};
+const SZ_TXT = {auf: 'Sonnenaufgang', unter: 'Sonnenuntergang'};
+function sonneOptionen(a, k){
+  const so = a.sonne || {}, v = (so.var || {})[k], akt = v ? v.id : 0, o = (w, t) => `<option value="${w}" ${String(w) === String(akt) ? 'selected' : ''}>${esc(t)}</option>`;
+  const L = (so.wahl || []).map(x => o(x.id, `${x.zeit || '–'} · ${x.n}`));
+  if (v && !(so.wahl || []).some(x => x.id === v.id)) L.push(o(v.id, `${v.fehlt ? 'fehlt' : (k === 'auf' ? so.auf : so.unter)} · ${v.n || 'Variable ' + v.id}`));
+  return o(0, `${(so.std || so)[k]} · ${SZ_TXT[k]} (Standort)`) + L.join('') + '<option value="x">Andere Variable …</option>';
+}
+function szListe(k){
+  const q = sz.suche.trim().toLowerCase(), L = (av.liste || []).filter(v => v.typ === 1 && (!q || v.ort.toLowerCase().includes(q) || String(v.id) === q)).slice(0, 60);
+  return L.map(v => `<button class="avr" data-act="sz-wahl" data-k="${k}" data-id="${v.id}" title="ID ${v.id}"><span>${esc(v.ort)}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
+}
+function sonneWahl(k){
+  if (!av.liste) return '<div class="avw"><p class="hint">Lade Variablen …</p></div>';
+  return `<div class="avw"><input type="search" data-act="sz-suche" data-k="${k}" value="${esc(sz.suche)}" placeholder="Suchen – Name oder ID" aria-label="Variable für ${SZ_TXT[k]} suchen">
+    <div class="avl sz-l">${szListe(k)}</div>
+    <div class="bsleiste"><button class="btn sm" data-act="sz-zu">Schließen</button></div>
+    <p class="hint" style="margin:0">Nur Zahl-Variablen mit Uhrzeit (Unix-Zeit). Die Uhrzeit wird jeden Tag neu gelesen.</p></div>`;
+}
+function sonneZeiten(a){
+  const so = a.sonne || {};
+  return `<div class="sec"><div class="label">Sonnenzeiten</div>
+    ${['auf', 'unter'].map(k => { const v = (so.var || {})[k];
+      return `<div class="au-row"><span>${SZ_TXT[k]}</span><select data-act="sz-sel" data-k="${k}" aria-label="${SZ_TXT[k]}">${sonneOptionen(a, k)}</select>${v && v.fehlt ? `<small class="warn">Variable liefert keine Uhrzeit – es gilt der Standort</small>` : ''}</div>${sz.offen === k ? sonneWahl(k) : ''}`; }).join('')}
+    <p class="hint" style="margin:0">${so.standort ? 'Aus der Standort-Instanz von IP-Symcon.' : 'Kein Standort in IP-Symcon gefunden – Ersatzzeiten 08:00 / 17:00.'} Um Minuten verschieben: bei Tag/Abend unter „Beginnt“.</p></div>`;
+}
 const szName_ = id => { const v = data.vorlagen.find(x => x.id === id); return v ? `„${v.name}“` : 'keine Szene (es geht nichts an)'; };
 const rkInfo = (a, k) => { const r = a.rueckkehr[k] || {lampen:{}, aus:0}, n = Object.values(r.lampen).filter(e => e.mode === 'on').length; return n ? `${n} Lampe${n === 1 ? '' : 'n'}${r.aus ? `, aus nach ${r.aus} min` : ''}` : 'keine Lampe'; };
 // v63: Szene beim Heimkommen je Phase ('' = wie beim Wechsel)
@@ -1169,6 +1199,7 @@ function karteAutomatik(){
         <span class="hint">${a.variable ? `${esc(a.variable.wert)} → ${anw}` : 'Bei „Abwesend“ geht alles aus (außer Ausnahmen).'}</span></div>
       ${av.offen ? anwesenheitWahl(a) : ''}
       <label class="check" title="Die Variable ist „an“, wenn niemand da ist"><input type="checkbox" data-act="au-umk" ${a.umkehren ? 'checked' : ''}> Wert umkehren</label></div>
+    ${sonneZeiten(a)}
     <div class="sec"><div class="label">Tagesphasen</div>
       ${phasenLeiste(a)}
       <div class="tabs" role="group" aria-label="Einstellungen für" style="align-self:flex-start;margin-top:8px">${[['wt','Mo–Fr'],['we','Sa–So']].map(([k, t]) => `<button data-act="au-satz" data-satz="${k}" aria-pressed="${satz === k}">${t}${a.heuteSatz === k ? ' · heute' : ''}</button>`).join('')}</div>
@@ -2101,6 +2132,12 @@ document.addEventListener('click', async e => {
       if (av.offen && !av.liste) { try { const r = await api('variablen'); av.liste = (r && r.variablen) || []; } catch(e) { av.liste = []; toast(fehlerText(e)); } render();
         const i = document.querySelector('[data-act=av-suche]'); if (i) i.focus(); }
       return;
+    case 'sz-zu': sz.offen = ''; render(); return;
+    case 'sz-wahl': {
+      const k = el.dataset.k, v = +el.dataset.id; sz.offen = ''; sz.suche = '';
+      await sofort({typ: 'auto_einstellung', werte: {['sonne_' + k]: v}}, SZ_TXT[k] + ': Variable gespeichert');
+      await ladenVerwaltung(); render(); return;
+    }
     case 'av-wahl': {
       const v = +el.dataset.id; av.offen = false;
       await sofort({typ: 'auto_einstellung', werte: {anwesenheit: v}}, v ? 'Anwesenheits-Variable gespeichert' : 'Keine Anwesenheits-Variable');
@@ -2177,6 +2214,7 @@ document.addEventListener('input', e => {
   if (a === 'bv-adresse') { bv.adresse = el.value; return; }
   if (a === 'mh-suche') { const f = el.dataset.feld; mh[f === 'bew' ? 'sb' : 'sl'] = el.value; const box = document.querySelector(`.avl[data-liste="${f}"]`); if (box) box.innerHTML = mhListe(f); return; }
   if (a === 'mh-name') { mh.name = el.value; return; }
+  if (a === 'sz-suche') { sz.suche = el.value; const box = document.querySelector('.sz-l'); if (box) box.innerHTML = szListe(el.dataset.k); return; }
   if (a === 'av-suche') { av.suche = el.value; const box = document.querySelector('.avl'); if (box && vw && vw.automatik) box.innerHTML = avListe(vw.automatik); return; }
   if (!m.ed) return;
   const d = m.ed.d;
@@ -2214,6 +2252,15 @@ document.addEventListener('change', e => {
   }
   // Verwaltung
   if (a === 'ml-quelle') { ui.mQuelle = el.value; ui.mAlle = false; render(); return; }
+  // v69: Sonnenzeiten
+  if (a === 'sz-sel') {
+    const k = el.dataset.k;
+    if (el.value === 'x') { sz.offen = k; sz.suche = ''; render();
+      if (!av.liste) { api('variablen').then(r => { av.liste = (r && r.variablen) || []; render(); const i = document.querySelector('[data-act=sz-suche]'); if (i) i.focus(); }).catch(e => { av.liste = []; toast(fehlerText(e)); render(); }); }
+      return; }
+    sz.offen = ''; sofort({typ:'auto_einstellung', werte: {['sonne_' + k]: +el.value}}, 'Gespeichert').then(() => ladenVerwaltung()).then(() => render());
+    return;
+  }
   // Automatik
   if (/^au-/.test(a)) {
     const w = a === 'au-aktiv' ? {aktiv: el.checked} : a === 'au-umk' ? {umkehren: el.checked} : a === 'au-var' ? {anwesenheit: +el.value || 0}
