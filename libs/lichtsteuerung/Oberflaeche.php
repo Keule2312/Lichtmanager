@@ -1,5 +1,5 @@
 <?php
-// Lichtsteuerung – Oberfläche v69
+// Lichtsteuerung – Oberfläche v70
 // Enthält die HTML-Oberfläche (gebaut aus symcon/oberflaeche/app.html). Liefert den Text an den WebHook.
 
 return <<<'LSHTML'
@@ -306,6 +306,13 @@ body.eingebettet .app{padding-top:10px}
 .zustand-fehler{margin:-4px 0 10px}
 .glog{font-size:12.5px;color:var(--muted)}.glog summary{cursor:pointer;font-weight:600}.glog div{display:flex;gap:10px;padding:2px 0}.glog div span{color:var(--faint);font-variant-numeric:tabular-nums;flex:none}
 .tbk-test{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}.chip.sm{padding:4px 10px;font-size:12px}
+.hi{position:relative;display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;padding:0;border-radius:50%;border:1px solid currentColor;background:none;color:var(--faint);opacity:.7;font:600 10px/1 var(--f);letter-spacing:0;text-transform:none;vertical-align:1px;flex:none;cursor:pointer}
+.hi::after{content:"";position:absolute;inset:-9px}   /* v70: Tippfläche ca. 33 × 33 px */
+.hi:hover{opacity:1}.hi.auf{color:var(--accent-text);opacity:1}
+.hbox{flex-basis:100%;width:100%;margin:2px 0 4px;padding:8px 10px;border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:12.5px;font-weight:400;line-height:1.45;letter-spacing:0;text-transform:none;text-align:left}
+.hbox b{color:var(--fg);font-weight:600}
+.tb .hbox,.such .hbox,.avw .hbox{background:var(--surface)}   /* in Kästen, die selbst schon --surface-2 haben */
+.hi-zeile{display:flex;align-items:center;gap:2px}
 .avw{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
 .avw input{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit;font-size:13px}
 .avl{display:flex;flex-direction:column;max-height:260px;overflow:auto}
@@ -844,15 +851,15 @@ function karteSzenen(){
     <div class="sact">${mv('v', v.id, i, V.length)}<button class="btn sm" data-act="sz-ed" data-id="${esc(v.id)}">Bearbeiten</button></div></div>`).join('');
   return `<div class="card" id="k-szenen"><h3>Szenen</h3>
     <div class="sz-kopf"><p>Alle Szenen an einem Ort. Die Reihenfolge gilt für die Knöpfe oben und in den Räumen.</p><button class="btn sm primary" data-act="sz-neu">+ Neue Szene</button></div>${rows}
-    ${vw ? `<div class="au-row" style="margin-top:10px"><span>Weicher Übergang beim Schalten</span><div class="tabs" role="group" aria-label="Übergang">${[[0,'aus'],[400,'0,4 s'],[1000,'1 s'],[2000,'2 s']].map(([k,t]) => `<button data-act="uebergang" data-ms="${k}" aria-pressed="${vw.uebergang===k}">${t}</button>`).join('')}</div><span class="hint">Hue und RGBW-868 (dort ganze Sekunden)</span></div>` : ''}</div>`;
+    ${vw ? `<div class="au-row" style="margin-top:10px"><span>Weicher Übergang beim Schalten${hi('uebergang')}</span><div class="tabs" role="group" aria-label="Übergang">${[[0,'aus'],[400,'0,4 s'],[1000,'1 s'],[2000,'2 s']].map(([k,t]) => `<button data-act="uebergang" data-ms="${k}" aria-pressed="${vw.uebergang===k}">${t}</button>`).join('')}</div>${hb('uebergang')}</div>` : ''}</div>`;
 }
 function karteGruppen(){
   if (!vw) return `<div class="card"><h3>Nachtlicht & Ausnahmen</h3><p>Lade …</p></div>`;
-  const teil = (gruppe, liste, titel, text) => `<div class="sec"><div class="label">${titel}</div><p class="hint" style="margin:0">${text}</p><div class="grp">${data.raeume.map(r =>
+  const teil = (gruppe, liste, titel, k) => `<div class="sec"><div class="label">${titel}${hi(k)}</div>${hb(k)}<div class="grp">${data.raeume.map(r =>
       `<div><div class="rn">${esc(r.name)}</div><div class="chips">${r.lampen.map(l => `<button class="tchip" data-act="g-toggle" data-gruppe="${gruppe}" data-lampe="${l.id}" aria-pressed="${liste.includes(l.id)}">${esc(l.name)}</button>`).join('')}</div></div>`).join('')}</div></div>`;
   return `<div class="card" id="k-gruppen"><h3>Nachtlicht & Ausnahmen</h3>
-    ${teil('nacht', vw.nacht, 'Nachtlicht', 'Leuchten bei „Gute Nacht“ und bei Szenen „Nur Nachtlicht-Lampen“. Raum ohne Auswahl: erste dimmbare Lampe.')}
-    ${teil('ausnahme', vw.ausnahmen, 'Ausnahmen bei „Alles aus“', 'Diese Lampen bleiben bei „Alles aus“ an.')}</div>`;
+    ${teil('nacht', vw.nacht, 'Nachtlicht', 'nachtlicht')}
+    ${teil('ausnahme', vw.ausnahmen, 'Ausnahmen bei „Alles aus“', 'ausnahmen')}</div>`;
 }
 // v53: eigene Kopplung mit der Hue-Bridge (Knopf an der Bridge → eigener Key) und Suche im Netz
 const bv = {adresse: null, suche: null, warten: false, test: null, fehler: '', frage: false, uhr: null};
@@ -956,7 +963,7 @@ const ignBlock = (liste, act, wort) => liste.length ? `<details class="ign"><sum
 // v52: Teil von „Schalter & Sensoren“ (kein eigener Bereich mehr)
 function tasterSuche(){
   let inhalt;
-  if (ts === null) return `<div class="such"><div class="such-zeile"><span class="hint">Homematic- oder Shelly-Taster fehlen?</span><button class="btn" data-act="ts-suchen">Taster suchen</button></div></div>`;
+  if (ts === null) return `<div class="such"><div class="such-zeile"><span class="hint">Homematic- oder Shelly-Taster fehlen?${hi('tasterSuche')}</span><button class="btn" data-act="ts-suchen">Taster suchen</button></div>${hb('tasterSuche')}</div>`;
   else if (ts === 'laeuft') inhalt = `<div class="pend">Durchsuche Instanzen …</div>`;
   else if (!ts.length) inhalt = `<div class="hint">Keine weiteren Taster gefunden.</div><button class="btn" data-act="ts-suchen" style="align-self:flex-start">Erneut suchen</button>`;
   else inhalt = `<div class="hint">${ts.length} Taster gefunden – Häkchen setzen und übernehmen.</div>
@@ -978,17 +985,16 @@ function mhListe(f){
   return L.map(v => `<button class="avr ${v.id === mh[f] ? 'sel' : ''}" data-act="mh-wahl" data-feld="${f}" data-id="${v.id}" title="ID ${v.id}"><span>${esc(mhOrt(v.ort))}</span><small>${esc(v.wert)}</small></button>`).join('') || '<p class="hint">Nichts gefunden.</p>';
 }
 function melderHinzu(){
-  if (!mh.offen) return `<div class="such mh"><div class="such-zeile"><span class="hint">Bewegungsmelder aus IP-Symcon (Shelly, Homematic …)?</span><button class="btn" data-act="mh-auf">Melder hinzufügen</button></div></div>`;
+  if (!mh.offen) return `<div class="such mh"><div class="such-zeile"><span class="hint">Bewegungsmelder aus IP-Symcon (Shelly, Homematic …)?${hi('melderHinzu')}</span><button class="btn" data-act="mh-auf">Melder hinzufügen</button></div>${hb('melderHinzu')}</div>`;
   if (!av.liste) return '<div class="such mh"><div class="label">Melder hinzufügen</div><p class="hint">Lade Variablen …</p></div>';
   const suche = (f, wert, ph) => `<input type="search" data-act="mh-suche" data-feld="${f}" value="${esc(wert)}" placeholder="${ph}" aria-label="${ph}">`;
-  return `<div class="such mh"><div class="label">Melder hinzufügen</div>
+  return `<div class="such mh"><div class="label">Melder hinzufügen${hi('melderHinzu')}</div>${hb('melderHinzu')}
     <div class="mh-t">1. Bewegung <span class="hint">– Ja/Nein oder Zahl: an bzw. nicht 0 = Bewegung</span></div>
     <div class="avw">${suche('bew', mh.sb, 'Suchen – Name oder ID, z. B. Bewegung')}<div class="avl" data-liste="bew">${mhListe('bew')}</div></div>
     <div class="mh-t">2. Helligkeit <span class="hint">– optional, für „nur wenn dunkler als …“</span></div>
     <div class="avw">${suche('lux', mh.sl, 'Suchen – Name oder ID, z. B. Helligkeit')}<div class="avl" data-liste="lux">${mhListe('lux')}</div>${mh.lux ? '<div class="bsleiste"><button class="btn sm" data-act="mh-wahl" data-feld="lux" data-id="0">Ohne Helligkeit</button></div>' : ''}</div>
     <div class="mh-t">3. Name</div>
     <input type="text" class="mh-name" data-act="mh-name" maxlength="40" value="${esc(mh.name)}" placeholder="z. B. Flur Bewegung" aria-label="Name des Melders">
-    <p class="hint">Danach steht der Melder oben bei „Bewegungsmelder“ und wird wie ein Hue-Melder belegt. Die Variable selbst ändert die Lichtsteuerung nie.</p>
     <div class="bsleiste"><button class="btn primary" data-act="mh-ok" ${mh.bew && !mh.laeuft ? '' : 'disabled'}>${mh.laeuft ? 'Füge hinzu …' : 'Hinzufügen'}</button><button class="btn" data-act="mh-auf">Abbrechen</button></div></div>`;
 }
 function erkennungInhalt(){
@@ -1139,6 +1145,41 @@ function anwesenheitWahl(a){
     <div class="avl">${avListe(a)}</div>
     <div class="bsleiste">${a.anwesenheit ? '<button class="btn sm" data-act="av-wahl" data-id="0">Keine Variable</button>' : ''}<button class="btn sm" data-act="av-auf">Schließen</button></div></div>`;
 }
+// v70: ?-Hilfe – alle Texte an einer Stelle (Liste zum Gegenlesen: docs/Hilfe-Texte.md). hi(k, n) = Knopf, hb(k, n) = Text, nur wenn offen.
+// n unterscheidet gleiche Stellen (z. B. je Raum). Am Computer zeigt der title den Text auch beim Darüberfahren.
+const HILFE = {
+  uebergang: 'Lampen blenden über diese Zeit auf den neuen Wert über, statt zu springen. Gilt für Hue und RGBW-868 (dort in ganzen Sekunden). Govee und reine Schalter schalten immer sofort.',
+  szLicht: 'Gilt für alle Lampen in den gewählten Räumen. Lampen ohne Farbe nehmen den Weißton, reine Schalter gehen einfach an. Einzelne Räume kannst du im nächsten Schritt anders einstellen.',
+  anwesenheit: 'Eine Variable aus IP-Symcon sagt, ob jemand zu Hause ist (z. B. vom Handy oder der Alarmanlage). Bei „abwesend“ geht alles aus außer den Ausnahmen; beim Heimkommen im Dunkeln geht Licht an (siehe unten).',
+  umkehren: 'Einschalten, wenn die Variable „an“ bedeutet, dass <b>niemand</b> da ist (z. B. „Alarmanlage scharf“).',
+  sonne: 'Tag und Abend richten sich nach der Sonne. Standard ist der Standort von IP-Symcon. Du kannst auch die Dämmerung oder eine eigene Variable mit Uhrzeit nehmen. Um ein paar Minuten verschieben: bei Tag/Abend unter „Beginnt“.',
+  phasen: 'Der Tag ist in Phasen eingeteilt. Beim Wechsel bekommen Räume, in denen Licht brennt, die <b>Szene beim Wechsel</b> – von Hand geschaltete bleiben. „keine Szene“: es ändert sich nichts. „Gute Nacht“ (nur Nacht): Nachtlicht an, Rest aus. Morgen und Nacht beginnen zu einer festen Uhrzeit, Tag und Abend mit der Sonne. Sa–So: Morgen/Tag am Sa + So, Abend/Nacht am Fr + Sa (wenn am nächsten Tag frei ist).',
+  eigenePhase: 'Eine zusätzliche Phase mit fester Uhrzeit, z. B. „Kinder im Bett“. Sie gehört zu der Grundphase, in der sie beginnt (bis 10 Uhr Morgen, bis 17 Uhr Tag, danach Abend, ab der Nacht Nacht) – das zählt für „Selbst an“, Wochenende und Heimkommen. Im Sommer kann dadurch z. B. der Abend entfallen. Die vier Grundphasen kann man mit ✎ umbenennen, aber nicht löschen.',
+  heim: 'Was passiert, wenn die Anwesenheit von „abwesend“ auf „anwesend“ springt und es Morgen, Abend oder Nacht ist (auch eigene Phasen darin). Tagsüber geht nichts an. <b>nichts</b>: es geht kein Licht an. <b>Szene</b>: Räume mit Haken „Beim Heimkommen an“ bekommen eine Szene. <b>eigenes Rückkehr-Licht</b>: nur ausgewählte Lampen gehen an.',
+  heimSzene: 'Räume mit Haken „Beim Heimkommen an“ (unten bei den Räumen) bekommen eine Szene – je Phase wählbar, Standard ist die Szene der Phase. Räume, in denen schon Licht brennt, bleiben, wie sie sind.',
+  rkEigen: 'Statt einer Szene gehen nur einzelne Lampen an, die du unter „Lampen festlegen“ auswählst – mit Helligkeit und Farbe, z. B. Flur 30 % und Küche 20 %. Zwei Sätze: einer für Morgen und Abend, einer für die Nacht (meist dunkler). Es gehen nur Lampen an, die noch aus sind, in Räumen mit Haken „Automatik“ und ohne Besuch. „Wieder aus nach“: danach gehen sie von selbst aus – Lampen, die du inzwischen von Hand geändert hast, bleiben an.',
+  guteNacht: 'Der Knopf „Gute Nacht“ (und die Nacht-Szene „Gute Nacht“) schaltet alles aus außer Ausnahmen und Nachtlicht-Lampen. Die Nachtlicht-Lampen leuchten wie die Szene „Nachtlicht“ und gehen nach der eingestellten Zeit aus.',
+  raumAuto: 'Aus: Die Automatik lässt den Raum ganz in Ruhe – kein Phasenwechsel, kein „Selbst an“, kein Heimkommen. Tasten wirken weiter.',
+  selbst: 'Abends: an zu Beginn des Abends, aus zur Nacht. Morgens: Mo–Fr an zu Beginn des Morgens, aus zum Tag. Nur wenn jemand da ist und die Phase eine Szene hat.',
+  pause: 'So lange lassen Automatik und Melder einen Raum in Ruhe, den du von Hand geschaltet hast. „zurück zur Szene“: danach bekommt er wieder seine Szene (nicht, wenn er aus ist).',
+  tbSchaltet: 'Welche Räume oder Lampen diese Taste schaltet. Jede Taste kann eigene haben.',
+  tbArten: '<b>kurz</b> = antippen, <b>lang</b> = einmal lange drücken, <b>gehalten</b> = solange gedrückt (z. B. zum Dimmen). Nicht jeder Schalter kennt alle drei.',
+  tbWechsel: 'Jeder Druck schaltet zur nächsten Szene der Liste. „Szene der aktuellen Phase“ = die Szene der Automatik (ohne Szene wird der Druck übersprungen). „Wieder beim 1. Druck“: nach so langer Pause beginnt die Liste von vorn.',
+  tbTest: 'Löst die Aktion jetzt aus – mit der Belegung, wie sie hier steht, auch wenn sie noch nicht gespeichert ist.',
+  melderLicht: 'Was bei Bewegung angeht, getrennt nach Phase. <b>Szene der aktuellen Phase</b>: die Szene der Automatik – ohne Szene geht nichts an. <b>eigenes Licht …</b>: keine Szene, sondern alle Lampen, die der Melder schaltet, gehen mit derselben Helligkeit und Lichtfarbe an (Spalten daneben, je Phase) – z. B. nachts 5 % Kerzenlicht. Ausgeschaltet wird nur, was der Melder selbst eingeschaltet hat. Von Hand geschaltete Räume (Pause) lässt er in Ruhe.',
+  melderDunkel: 'Schaltet nur ein, wenn der Melder weniger Licht misst als angegeben. „immer“: auch tagsüber.',
+  melderAus: 'So lange nach der letzten Bewegung bleibt das Licht an. Hue-Melder melden „keine Bewegung“ erst ca. 10 s später; bei Shelly bestimmt das der Melder selbst. Für Schränke mindestens 1 Min.',
+  melderImmer: 'Für Schränke und Abstellräume: Bei Bewegung immer an, auch wenn schon Licht brennt. Ohne Bewegung nach der Zeit aus – egal, wer es eingeschaltet hat. Nicht für Räume, die du auch von Hand schaltest.',
+  tasterSuche: 'Findet Homematic- und Shelly-Taster in IP-Symcon. Übernommene Taster belegst du wie Hue-Schalter. Tasten mit eigenem Ereignis in IP-Symcon bleiben gesperrt, bis du es dort löschst oder deaktivierst.',
+  melderHinzu: 'Bewegungsmelder aus IP-Symcon (Shelly, Homematic …): eine Variable für Bewegung (an bzw. nicht 0 = Bewegung), optional eine für die Helligkeit. Danach belegst du ihn oben bei „Bewegungsmelder“ wie einen Hue-Melder. Die Variable selbst ändert die Lichtsteuerung nie.',
+  nachtlicht: 'Diese Lampen leuchten bei „Gute Nacht“ und bei Szenen mit „Nur Nachtlicht-Lampen“. Raum ohne Auswahl: seine erste dimmbare Lampe.',
+  ausnahmen: 'Diese Lampen bleiben bei „Alles aus“, „Gute Nacht“ und „Abwesend“ an (z. B. Aquarium, Außenlicht mit eigener Steuerung).',
+  akzent: '„wie IP-Symcon“ übernimmt die Farbe aus dem Design der Kachel-Visualisierung. Klappt nur, wenn die Lichtsteuerung in der Kachel geöffnet ist.'
+};
+const hiId = (k, n) => n === undefined || n === '' ? k : k + '|' + n;
+const hi = (k, n) => { const id = hiId(k, n), auf = ui.hilfe === id;
+  return `<button type="button" class="hi ${auf ? 'auf' : ''}" data-act="hilfe" data-k="${esc(id)}" aria-expanded="${auf}" aria-label="Erklärung" title="${esc(HILFE[k].replace(/<[^>]+>/g, ''))}">?</button>`; };
+const hb = (k, n) => ui.hilfe === hiId(k, n) ? `<div class="hbox" role="note">${HILFE[k]}</div>` : '';
 // v69: Sonnenzeiten – Standort von IP-Symcon oder eine Variable (Unix-Zeit)
 const sz = {offen: '', suche: ''};
 const SZ_TXT = {auf: 'Sonnenaufgang', unter: 'Sonnenuntergang'};
@@ -1161,10 +1202,10 @@ function sonneWahl(k){
 }
 function sonneZeiten(a){
   const so = a.sonne || {};
-  return `<div class="sec"><div class="label">Sonnenzeiten</div>
+  return `<div class="sec"><div class="label">Sonnenzeiten${hi('sonne')}</div>${hb('sonne')}
     ${['auf', 'unter'].map(k => { const v = (so.var || {})[k];
       return `<div class="au-row"><span>${SZ_TXT[k]}</span><select data-act="sz-sel" data-k="${k}" aria-label="${SZ_TXT[k]}">${sonneOptionen(a, k)}</select>${v && v.fehlt ? `<small class="warn">Variable liefert keine Uhrzeit – es gilt der Standort</small>` : ''}</div>${sz.offen === k ? sonneWahl(k) : ''}`; }).join('')}
-    <p class="hint" style="margin:0">${so.standort ? 'Aus der Standort-Instanz von IP-Symcon.' : 'Kein Standort in IP-Symcon gefunden – Ersatzzeiten 08:00 / 17:00.'} Um Minuten verschieben: bei Tag/Abend unter „Beginnt“.</p></div>`;
+    ${so.standort ? '' : '<p class="hint warn" style="margin:0">Kein Standort in IP-Symcon gefunden – Ersatzzeiten 08:00 / 17:00.</p>'}</div>`;
 }
 const szName_ = id => { const v = data.vorlagen.find(x => x.id === id); return v ? `„${v.name}“` : 'keine Szene (es geht nichts an)'; };
 const rkInfo = (a, k) => { const r = a.rueckkehr[k] || {lampen:{}, aus:0}, n = Object.values(r.lampen).filter(e => e.mode === 'on').length; return n ? `${n} Lampe${n === 1 ? '' : 'n'}${r.aus ? `, aus nach ${r.aus} min` : ''}` : 'keine Lampe'; };
@@ -1175,7 +1216,7 @@ function heimSzenen(a, vorl, opt){
     ${phasenAlle().filter(p => p.zu !== 'tag').map(p => `<div class="ph-zeile"><div class="ph-name"><span class="ph-dot ${phFarbe(p.k)}"></span><b>${esc(p.n)}</b></div>
       <label><span class="ph-mob">Szene beim Heimkommen</span><select data-act="au-hszene" data-phase="${esc(p.k)}" aria-label="Szene beim Heimkommen ${esc(p.n)}">${opt([['', 'wie beim Wechsel'], ['nichts', 'nichts'], ...vorl.slice(1)], hs[p.k] || '')}</select></label>
       <span class="hint">${!hs[p.k] ? '→ ' + esc(wie(p.k)) : hs[p.k] === 'nichts' ? 'es geht nichts an' : 'nur beim Heimkommen'}</span></div>`).join('')}</div>
-    <p class="hint">In Räumen mit Haken „Beim Heimkommen an“ (unten). Tagsüber geht nichts an.</p>`;
+`;
 }
 function karteAutomatik(){
   if (!vw) return '';
@@ -1194,13 +1235,13 @@ function karteAutomatik(){
   return `<div class="card" id="k-automatik"><h3>Automatik</h3>
     <label class="check"><input type="checkbox" data-act="au-aktiv" ${a.aktiv ? 'checked' : ''}> Automatik eingeschaltet</label>
     <p>Jetzt: <b>${esc(a.phase)}</b> · nächste: ${esc(a.naechste)} · Sonnenaufgang ${esc(a.sonne.auf)} · Sonnenuntergang ${esc(a.sonne.unter)}${a.sonne.standort ? '' : ' (kein Standort in IP-Symcon – Ersatzzeiten)'}${a.laeuft === false ? ' · <span class="probl">Takt läuft nicht – Instanz „Lichtsteuerung“ prüfen</span>' : ''}</p>
-    <div class="sec"><div class="label">Anwesenheit</div>
+    <div class="sec"><div class="label">Anwesenheit${hi('anwesenheit')}</div>${hb('anwesenheit')}
       <div class="au-row"><span>Variable</span><button class="btn sm" data-act="av-auf">${a.variable ? `„${esc(a.variable.name)}“ ändern` : 'Variable wählen …'}</button>
-        <span class="hint">${a.variable ? `${esc(a.variable.wert)} → ${anw}` : 'Bei „Abwesend“ geht alles aus (außer Ausnahmen).'}</span></div>
+        ${a.variable ? `<span class="hint">${esc(a.variable.wert)} → ${anw}</span>` : ''}</div>
       ${av.offen ? anwesenheitWahl(a) : ''}
-      <label class="check" title="Die Variable ist „an“, wenn niemand da ist"><input type="checkbox" data-act="au-umk" ${a.umkehren ? 'checked' : ''}> Wert umkehren</label></div>
+      <div class="hi-zeile"><label class="check"><input type="checkbox" data-act="au-umk" ${a.umkehren ? 'checked' : ''}> Wert umkehren</label>${hi('umkehren')}</div>${hb('umkehren')}</div>
     ${sonneZeiten(a)}
-    <div class="sec"><div class="label">Tagesphasen</div>
+    <div class="sec"><div class="label">Tagesphasen${hi('phasen')}</div>${hb('phasen')}
       ${phasenLeiste(a)}
       <div class="tabs" role="group" aria-label="Einstellungen für" style="align-self:flex-start;margin-top:8px">${[['wt','Mo–Fr'],['we','Sa–So']].map(([k, t]) => `<button data-act="au-satz" data-satz="${k}" aria-pressed="${satz === k}">${t}${a.heuteSatz === k ? ' · heute' : ''}</button>`).join('')}</div>
       <div class="ph-tab">
@@ -1216,25 +1257,25 @@ function karteAutomatik(){
         </div>`; }).join('')}
       </div>
       ${ui.phNeu ? `<div class="ph-neu"><input type="text" id="ph-neu-name" maxlength="30" placeholder="Name, z. B. Kinder im Bett" aria-label="Name der neuen Phase"><select id="ph-neu-zeit" aria-label="Beginnt">${zeitOptionen('20:00')}</select><button class="btn sm primary" data-act="ph-neu-ok">Anlegen</button><button class="btn sm" data-act="ph-x">Abbrechen</button></div>`
-        : `<div class="ph-neu"><button class="btn sm" data-act="ph-neu">+ Eigene Phase</button><span class="hint">mit fester Uhrzeit für alle Tage</span></div>`}
-      <p class="hint">Beim Wechsel bekommen Räume, in denen Licht brennt, die Szene der Phase – von Hand geschaltete bleiben. Sa–So: Morgen/Tag am Sa + So, Abend/Nacht am Fr + Sa.
-        Eine eigene Phase gehört zu der Grundphase, in der sie beginnt (bis 10 Uhr Morgen, bis 17 Uhr Tag, danach Abend, ab der Nacht Nacht) – die zählt für „Selbst an“, Wochenende und Heimkommen. Tag und Abend beginnen spätestens mit ihrer eigenen Phase; im Sommer entfällt dann z. B. der Abend. Die vier Grundphasen lassen sich umbenennen, aber nicht löschen.</p></div>
-    <div class="sec"><div class="label">Beim Heimkommen im Dunkeln</div>
-      <div class="au-row"><span>Licht</span><select data-act="au-heim" aria-label="Beim Heimkommen im Dunkeln">${opt([['nichts', 'nichts'], ['szene', 'Szene'], ['eigen', 'eigenes Rückkehr-Licht']], a.heimArt)}</select></div>
+        : `<div class="ph-neu"><button class="btn sm" data-act="ph-neu">+ Eigene Phase</button>${hi('eigenePhase')}</div>${hb('eigenePhase')}`}
+      </div>
+    <div class="sec"><div class="label">Beim Heimkommen im Dunkeln${hi('heim')}</div>${hb('heim')}
+      <div class="au-row"><span>Licht</span><select data-act="au-heim" aria-label="Beim Heimkommen im Dunkeln">${opt([['nichts', 'nichts'], ['szene', 'Szene'], ['eigen', 'eigenes Rückkehr-Licht']], a.heimArt)}</select>${a.heimArt === 'szene' ? hi('heimSzene') : a.heimArt === 'eigen' ? hi('rkEigen') : ''}</div>
+      ${a.heimArt === 'szene' ? hb('heimSzene') : a.heimArt === 'eigen' ? hb('rkEigen') : ''}
       ${a.heimArt === 'szene' ? heimSzenen(a, vorl, opt)
       : a.heimArt === 'eigen' ? `<div class="heim-eigen"><span>Morgens & abends: <b>${rkInfo(a, 'abend')}</b></span><span>Nachts: <b>${rkInfo(a, 'nacht')}</b></span><button class="btn" data-act="au-rk">Lampen festlegen</button></div>`
       : ''}</div>
-    <div class="sec"><div class="label">Gute Nacht</div>
+    <div class="sec"><div class="label">Gute Nacht${hi('guteNacht')}</div>${hb('guteNacht')}
       <div class="au-row"><span>Nachtlicht aus nach</span><select data-act="au-gn">${opt([[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[60,'1 h'],[0,'bleibt bis morgens']], a.gnMinuten)}</select></div>
-      <p class="hint">Alles aus außer Ausnahmen und Nachtlicht-Lampen (hell wie die Szene „Nachtlicht“).</p></div>
+      </div>
     <div class="sec"><div class="label">Räume</div>
       <div class="au-raeume">${data.raeume.map(r => { const e = vw.einstellungen[r.id] || {sperre: 120};
         return `<div class="au-raum"><b>${esc(r.name)}</b>
-          <label class="check" title="Aus: die Automatik lässt den Raum ganz in Ruhe">${cb(r,'auto')} Automatik</label>
-          <label class="au-feld" title="Abends: an zu Beginn des Abends, aus zur Nacht. Morgens: Mo–Fr an zu Beginn des Morgens, aus zum Tag. Nur wenn jemand da ist."><span>Selbst an</span>${selbst(r)}</label>
+          <div class="hi-zeile"><label class="check">${cb(r,'auto')} Automatik</label>${hi('raumAuto', r.id)}</div>
+          <div class="au-feld"><span>Selbst an${hi('selbst', r.id)}</span>${selbst(r)}</div>
           ${a.heimArt === 'szene' ? `<label class="check">${cb(r,'heim')} Beim Heimkommen an</label>` : ''}
-          <div class="au-feld" title="So lange lassen Automatik und Melder einen von Hand geschalteten Raum in Ruhe. „zurück zur Szene“: danach bekommt er wieder seine Szene."><span>Pause nach Handbedienung</span><div class="au-pause"><select data-act="b-sperre" data-raum="${r.id}" aria-label="Pause nach Handbedienung ${esc(r.name)}">${[15, 30, 60, 120, 240].map(w => `<option value="${w}" ${w === e.sperre ? 'selected' : ''}>${w < 60 ? w + ' min' : w / 60 + ' h'}</option>`).join('')}</select>
-            <select data-act="b-rueck" data-raum="${r.id}" aria-label="Nach der Pause ${esc(r.name)}"><option value="0" ${e.rueck ? '' : 'selected'}>danach so lassen</option><option value="1" ${e.rueck ? 'selected' : ''}>danach zurück zur Szene</option></select></div></div></div>`; }).join('')}</div></div>
+          <div class="au-feld"><span>Pause nach Handbedienung${hi('pause', r.id)}</span><div class="au-pause"><select data-act="b-sperre" data-raum="${r.id}" aria-label="Pause nach Handbedienung ${esc(r.name)}">${[15, 30, 60, 120, 240].map(w => `<option value="${w}" ${w === e.sperre ? 'selected' : ''}>${w < 60 ? w + ' min' : w / 60 + ' h'}</option>`).join('')}</select>
+            <select data-act="b-rueck" data-raum="${r.id}" aria-label="Nach der Pause ${esc(r.name)}"><option value="0" ${e.rueck ? '' : 'selected'}>danach so lassen</option><option value="1" ${e.rueck ? 'selected' : ''}>danach zurück zur Szene</option></select></div></div>${hb('raumAuto', r.id)}${hb('selbst', r.id)}${hb('pause', r.id)}</div>`; }).join('')}</div></div>
   </div>`;
 }
 /* ================= Schalter & Sensoren (nur Anzeige) ================= */
@@ -1400,20 +1441,21 @@ function tastenBelegen(g){
     if (ev) return `<div class="tbk tb-gesperrt ${jetzt ? 'tbjetzt' : ''}">${kopf}<span class="hint">🔒 In IP-Symcon belegt – dort löschen oder deaktivieren, dann frei</span></div>`;
     const offen = tb.lampenOffen === g.id + '|' + t;
     const lampen = offen ? `<div class="lgrp">${data.raeume.map(r => `<div><small>${esc(r.name)}</small><div class="chips">${r.lampen.map(l => `<button class="chip ${L.includes(l.id) ? 'active' : ''}" data-act="tb-lchip" data-id="${esc(g.id)}" data-t="${t}" data-lampe="${l.id}">${esc(l.name)}</button>`).join('')}</div></div>`).join('')}</div>` : '';
-    const ziel = `<div class="tbk-zeile"><span>Schaltet</span><div><div class="chips">${data.raeume.map(r => `<button class="chip ${R.includes(r.id) ? 'active' : ''}" data-act="tb-rchip" data-id="${esc(g.id)}" data-t="${t}" data-raum="${r.id}">${esc(r.name)}</button>`).join('')}</div>
-      <button class="linkbtn tbk-lampen" data-act="tb-lampen" data-id="${esc(g.id)}" data-t="${t}">Einzelne Lampen${L.length ? ` (${L.length} gewählt)` : ''} ${offen ? '▾' : '›'}</button>${lampen}</div></div>`;
+    const hn = g.id + '-' + t;   // v70: Hilfe je Taste
+    const ziel = `<div class="tbk-zeile"><span>Schaltet${hi('tbSchaltet', hn)}</span><div><div class="chips">${data.raeume.map(r => `<button class="chip ${R.includes(r.id) ? 'active' : ''}" data-act="tb-rchip" data-id="${esc(g.id)}" data-t="${t}" data-raum="${r.id}">${esc(r.name)}</button>`).join('')}</div>
+      <button class="linkbtn tbk-lampen" data-act="tb-lampen" data-id="${esc(g.id)}" data-t="${t}">Einzelne Lampen${L.length ? ` (${L.length} gewählt)` : ''} ${offen ? '▾' : '›'}</button>${lampen}${hb('tbSchaltet', hn)}</div></div>`;
     const wx = tbArten(g).filter(a => /^wechsel:/.test(x[a] || ''));
     const opt = [['', '– Szene wählen –'], ['phase', 'Szene der aktuellen Phase'], ...tbSzenen(R).map(([k, n]) => [k.slice(3), n])];
     const nacheinander = wx.map((a, j) => { const l = x[a].slice(8).split(',');
-      return `<div class="tb-wxbox"><span>${esc(TB_NAME[a] || a)} – Szenen nacheinander:</span>
+      return `<div class="tb-wxbox"><span>${esc(TB_NAME[a] || a)} – Szenen nacheinander:${j === 0 ? hi('tbWechsel', hn) : ''}</span>${j === 0 ? hb('tbWechsel', hn) : ''}
         <div class="druecke">${l.map((v, i) => `<div class="druck"><span>${i + 1}. Druck</span><select data-act="tb-wxsel" data-id="${esc(g.id)}" data-t="${t}" data-art="${a}" data-i="${i}" aria-label="Taste ${t} ${esc(TB_NAME[a] || a)} ${i + 1}. Druck">${tbOptionen(opt, v)}</select>${l.length > 2 ? `<button class="linkbtn" data-act="tb-wxweg" data-id="${esc(g.id)}" data-t="${t}" data-art="${a}" data-i="${i}" title="Diesen Druck entfernen" aria-label="${i + 1}. Druck entfernen">✕</button>` : '<span></span>'}</div>`).join('')}</div>
         ${l.length < 4 ? `<button class="linkbtn" data-act="tb-wxplus" data-id="${esc(g.id)}" data-t="${t}" data-art="${a}">+ weiterer Druck</button>` : ''}
         ${l.filter(Boolean).length < 2 ? '<small class="warn">Mindestens 2 Drücke mit Szene wählen.</small>' : ''}
         ${j === 0 ? `<div class="tbk-neu"><span>Wieder beim 1. Druck: nach dem letzten oder</span><select data-act="tb-sel" data-id="${esc(g.id)}" data-t="${t}" data-art="neu" aria-label="Taste ${t} neu beginnen">${tbOptionen(neu, x.neu || 'aus')}</select></div>` : ''}</div>`; }).join('');
     return `<div class="tbk ${jetzt ? 'tbjetzt' : ''}">${kopf}${ziel}
-      <div class="tbk-zeile"><span>Beim Drücken</span><div><div class="tbk-akt">${tbArten(g).map(a => sel(t, a, tbAktionen(R, L), TB_SPALTE[a] || a, String(x[a] || '').replace(/^wechsel:.*/, 'wechsel:'))).join('')}</div>
+      <div class="tbk-zeile"><span>Beim Drücken${hi('tbArten', hn)}</span><div>${hb('tbArten', hn)}<div class="tbk-akt">${tbArten(g).map(a => sel(t, a, tbAktionen(R, L), TB_SPALTE[a] || a, String(x[a] || '').replace(/^wechsel:.*/, 'wechsel:'))).join('')}</div>
         ${!R.length && !L.length ? '<small class="hint">Erst Räume oder Lampen antippen.</small>' : ''}${nacheinander}
-        ${tbArten(g).some(a => x[a]) ? `<div class="tbk-test"><span>Testen:</span>${tbArten(g).filter(a => x[a]).map(a => `<button class="chip ghost sm" data-act="tb-test" data-id="${esc(g.id)}" data-t="${t}" data-art="${a}" title="Löst die Aktion aus, als hättest du gedrückt">▶ ${esc(TB_NAME[a] || a)}</button>`).join('')}</div>` : ''}</div></div></div>`;
+        ${tbArten(g).some(a => x[a]) ? `<div class="tbk-test"><span>Testen:${hi('tbTest', hn)}</span>${tbArten(g).filter(a => x[a]).map(a => `<button class="chip ghost sm" data-act="tb-test" data-id="${esc(g.id)}" data-t="${t}" data-art="${a}" title="Löst die Aktion aus, als hättest du gedrückt">▶ ${esc(TB_NAME[a] || a)}</button>`).join('')}</div>${hb('tbTest', hn)}` : ''}</div></div></div>`;
   }).join('');
   return `<div class="tb">${tbKopf(g, E)}
     <p class="hint" style="margin:0">Drück eine Taste am Schalter – sie wird hier markiert.</p>
@@ -1437,13 +1479,11 @@ function melderBelegen(g){
       <td>${x.licht === 'eigen' ? psel(k, 'farbe', LICHTFARBEN, 'Lichtfarbe') : '<span class="hint tb-leer">–</span>'}</td>` : ''}</tr>`; }).join('');
   return `<div class="tb">${tbKopf(g, E)}
     ${zielAuswahl(g, E, 'Schaltet')}
-    <div class="label" style="margin-top:4px">Bei Bewegung – je Tagesphase</div>
+    <div class="label" style="margin-top:4px">Bei Bewegung – je Tagesphase${hi('melderLicht')}</div>${hb('melderLicht')}
     <div class="tbl"><table class="tm"><thead><tr><th>Phase</th><th>Licht</th>${eigen ? '<th>Helligkeit</th><th>Lichtfarbe</th>' : ''}</tr></thead><tbody>${zeilen}</tbody></table></div>
-    <div class="au-row"><span>Nur wenn</span><select data-act="tm-sel" data-id="${esc(g.id)}" data-art="dunkel">${tbOptionen([['', 'immer'], ['5', 'dunkler als 5 lx'], ['10', 'dunkler als 10 lx'], ['30', 'dunkler als 30 lx'], ['100', 'dunkler als 100 lx']], M.dunkel)}</select></div>
-    <div class="au-row"><span>Licht aus ohne Bewegung</span><div class="aus-frei"><span>nach</span><input type="number" min="1" max="999" step="1" inputmode="numeric" value="${esc(M.ausZahl)}" data-act="tm-zahl" data-id="${esc(g.id)}" aria-label="Dauer" ${M.ausEinheit === 'nie' ? 'disabled' : ''}><select data-act="tm-sel" data-id="${esc(g.id)}" data-art="ausEinheit" aria-label="Einheit">${tbOptionen([['s', 'Sekunden'], ['min', 'Minuten'], ['nie', 'nie ausschalten']], M.ausEinheit)}</select></div></div>
-    <div class="au-row"><span>Nur der Melder schaltet</span><input type="checkbox" class="au-cb" data-act="tm-cb" data-id="${esc(g.id)}" data-art="immer" ${M.immer ? 'checked' : ''} aria-label="Nur der Melder schaltet"></div>
-    <p class="hint" style="margin-top:0">${M.immer ? 'Bei Bewegung schaltet er immer ein – auch wenn eine Lampe schon an ist. Ohne Bewegung schaltet er nach der Zeit aus, egal wer sie eingeschaltet hat; geht eine Lampe ohne Bewegung an, ist sie nach der Zeit wieder aus.' : 'Für Schränke und Abstellräume: Die Lampen schaltet nur der Melder – auch was er nicht selbst eingeschaltet hat, ist nach der Zeit wieder aus. Nicht für Räume, die du auch von Hand schaltest.'}</p>
-    <p class="hint">„Szene der aktuellen Phase“: die Szene der Automatik – ohne Szene geht nichts an. ${M.immer ? '' : 'Ausgeschaltet wird nur, was der Melder selbst eingeschaltet hat. '}„Keine Bewegung“ meldet er erst ca. 10 s nach der letzten Bewegung – für Schränke mindestens 1 Min. wählen.</p>
+    <div class="au-row"><span>Nur wenn${hi('melderDunkel')}</span><select data-act="tm-sel" data-id="${esc(g.id)}" data-art="dunkel">${tbOptionen([['', 'immer'], ['5', 'dunkler als 5 lx'], ['10', 'dunkler als 10 lx'], ['30', 'dunkler als 30 lx'], ['100', 'dunkler als 100 lx']], M.dunkel)}</select>${hb('melderDunkel')}</div>
+    <div class="au-row"><span>Licht aus ohne Bewegung${hi('melderAus')}</span><div class="aus-frei"><span>nach</span><input type="number" min="1" max="999" step="1" inputmode="numeric" value="${esc(M.ausZahl)}" data-act="tm-zahl" data-id="${esc(g.id)}" aria-label="Dauer" ${M.ausEinheit === 'nie' ? 'disabled' : ''}><select data-act="tm-sel" data-id="${esc(g.id)}" data-art="ausEinheit" aria-label="Einheit">${tbOptionen([['s', 'Sekunden'], ['min', 'Minuten'], ['nie', 'nie ausschalten']], M.ausEinheit)}</select></div>${hb('melderAus')}</div>
+    <div class="au-row"><span>Nur der Melder schaltet${hi('melderImmer')}</span><input type="checkbox" class="au-cb" data-act="tm-cb" data-id="${esc(g.id)}" data-art="immer" ${M.immer ? 'checked' : ''} aria-label="Nur der Melder schaltet">${hb('melderImmer')}</div>
     ${geraetLog(g)}
     ${tbFuss(g, E)}</div>`;
 }
@@ -1604,8 +1644,9 @@ function karteMeldungen(){
 function karteDarstellung(){
   return `<div class="card" id="k-darstellung"><h3>Darstellung</h3><p>Gilt nur für dieses Gerät (Handy, Tablet, Browser).</p>
     <div class="au-row"><span>Design</span><div class="tabs" role="group" aria-label="Design">${[['dunkel','Dunkel'],['hell','Hell'],['auto','Automatisch'],['ips','wie IP-Symcon']].map(([k,t]) => `<button data-act="design" data-design="${k}" aria-pressed="${design===k}">${t}</button>`).join('')}</div></div>
-    <div class="au-row"><span>Akzentfarbe</span><div class="akz"><button class="chip ${akzent === 'ips' ? 'active' : ''}" data-act="akzent" data-wert="ips" title="Farbe aus dem Design der IP-Symcon-Visualisierung">${akzentIps ? `<i class="akz-p" style="background:${esc(akzentIps)}"></i>` : ''}wie IP-Symcon${akzentIps ? '' : ' – nicht gefunden'}</button>
+    <div class="au-row"><span>Akzentfarbe${hi('akzent')}</span><div class="akz"><button class="chip ${akzent === 'ips' ? 'active' : ''}" data-act="akzent" data-wert="ips" title="Farbe aus dem Design der IP-Symcon-Visualisierung">${akzentIps ? `<i class="akz-p" style="background:${esc(akzentIps)}"></i>` : ''}wie IP-Symcon${akzentIps ? '' : ' – nicht gefunden'}</button>
       ${AKZENTE.map(([k, c, n]) => `<button class="swatch ${akzent === k ? 'sel' : ''}" style="background:${c}" data-act="akzent" data-wert="${k}" aria-label="${n}" title="${n}"></button>`).join('')}</div></div>
+    ${hb('akzent')}
     ${(akzent === 'ips' && !akzentIps) || (design === 'ips' && !ipsDesign()) ? `<p class="hint" style="margin:0">Farben von IP-Symcon nicht gefunden: ${esc(akzentGrund())}${design === 'ips' ? ' – Design wie „Automatisch“' : ''}.</p>` : ''}
     <label class="check"><input type="checkbox" data-act="schein" ${schein ? 'checked' : ''}> Lichtschein oben links</label></div>`;
 }
@@ -1689,7 +1730,7 @@ function edSzene(){
       <p class="hint" style="margin:0">In diesen Räumen erscheint die Szene als Knopf.</p>
       <label class="check"><input type="checkbox" data-act="v-haus" ${d.haus ? 'checked' : ''}> Auch oben als Hausszene (schaltet alle gewählten Räume auf einmal)</label>
       ${d.haus ? `<div class="au-row"><span>Andere Räume dabei</span><div class="tabs">${[['keep','nicht ändern'],['aus','ausschalten']].map(([k, t]) => `<button data-act="e-rest" data-v="${k}" aria-pressed="${d.rest === k}">${t}</button>`).join('')}</div></div>` : ''}`)}
-    ${schritt(3, 'Licht', `<p class="hint" style="margin:0">Gilt für alle Lampen in den gewählten Räumen. Lampen ohne Farbe nutzen den Weißton, reine Schalter gehen einfach an.</p>
+    ${schritt(3, 'Licht' + hi('szLicht'), `${hb('szLicht')}
       <div class="ctl"><span>Helligkeit</span><input type="range" min="1" max="100" value="${d.bri}" style="--p:${d.bri}%" data-act="v-bri" aria-label="Helligkeit"><output>${d.bri} %</output></div>
       <div class="ctl"><span>Weißton</span><input class="ct" type="range" min="2200" max="6500" step="100" value="${d.ct}" data-act="v-ct" aria-label="Weißton"><output>${d.color ? '–' : d.ct + ' K'}</output></div>
       ${farbZeile('Farbe', d.color || '', !d.color, 'v-color', 'v-kreis', '', '_')}
@@ -2132,6 +2173,7 @@ document.addEventListener('click', async e => {
       if (av.offen && !av.liste) { try { const r = await api('variablen'); av.liste = (r && r.variablen) || []; } catch(e) { av.liste = []; toast(fehlerText(e)); } render();
         const i = document.querySelector('[data-act=av-suche]'); if (i) i.focus(); }
       return;
+    case 'hilfe': { const id = el.dataset.k; ui.hilfe = ui.hilfe === id ? '' : id; render(); if (m.ed) renderM(); return; }   // v70
     case 'sz-zu': sz.offen = ''; render(); return;
     case 'sz-wahl': {
       const k = el.dataset.k, v = +el.dataset.id; sz.offen = ''; sz.suche = '';

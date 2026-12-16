@@ -300,6 +300,13 @@ body.eingebettet .app{padding-top:10px}
 .zustand-fehler{margin:-4px 0 10px}
 .glog{font-size:12.5px;color:var(--muted)}.glog summary{cursor:pointer;font-weight:600}.glog div{display:flex;gap:10px;padding:2px 0}.glog div span{color:var(--faint);font-variant-numeric:tabular-nums;flex:none}
 .tbk-test{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}.chip.sm{padding:4px 10px;font-size:12px}
+.hi{position:relative;display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;padding:0;border-radius:50%;border:1px solid currentColor;background:none;color:var(--faint);opacity:.7;font:600 10px/1 var(--f);letter-spacing:0;text-transform:none;vertical-align:1px;flex:none;cursor:pointer}
+.hi::after{content:"";position:absolute;inset:-9px}   /* v70: Tippfläche ca. 33 × 33 px */
+.hi:hover{opacity:1}.hi.auf{color:var(--accent-text);opacity:1}
+.hbox{flex-basis:100%;width:100%;margin:2px 0 4px;padding:8px 10px;border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:12.5px;font-weight:400;line-height:1.45;letter-spacing:0;text-transform:none;text-align:left}
+.hbox b{color:var(--fg);font-weight:600}
+.tb .hbox,.such .hbox,.avw .hbox{background:var(--surface)}   /* in Kästen, die selbst schon --surface-2 haben */
+.hi-zeile{display:flex;align-items:center;gap:2px}
 .avw{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
 .avw input{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit;font-size:13px}
 .avl{display:flex;flex-direction:column;max-height:260px;overflow:auto}
