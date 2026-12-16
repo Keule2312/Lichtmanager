@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – Auslöser v20 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Auslöser v21 (Bibliothek des Moduls IPSLight)
+// v21 (Build 47): Meldungen sagen „Tageszeit“ statt „Phase“, „feste Helligkeit“ statt „eigenes Licht“ (Begriffe wie in der Oberfläche).
 // v20: Bewegungsmelder aus IP-Symcon (z. B. Shelly): Variable „Bewegung“ (Ja/Nein oder Zahl, ≠ 0 = Bewegung) und optional eine Helligkeits-
 //      Variable werden gewählt (Ausloeser_MelderHinzufuegen) und in LS_Taster.uebernommen als 'mv:<Variable>' (art 'melder') gemerkt.
 //      Gleiche Belegung und gleicher Ablauf wie Hue-Melder; AL_melder bekommt Name + Helligkeits-Variable statt der Instanz (AL_melderQuelle).
@@ -273,7 +274,7 @@ function AL_an(array $raeume, array $lampen, string $key, string $neu, bool $dur
         foreach ($raeume as $r) AL_phaseOderAn($r);
         foreach ($lampen as $l) Licht_Set($l, ['on' => true]);
         $sz = $raeume ? AL_phasenSzene($raeume[0]) : '';
-        $text = 'an (Tagesphase)';
+        $text = 'an (Szene der Automatik)';
     } else {
         $liste = [];
         foreach ($raeume as $r) foreach (Szene_Liste($r) as $x) if (!in_array($x['id'], $liste, true)) $liste[] = $x['id'];
@@ -295,7 +296,7 @@ function AL_wechsel(array $raeume, string $key, string $neu, array $ids): string
     if (!$ids || !$raeume) return '';
     $liste = [];                                                           // [Position => Szene], ohne leere Phasen-Szene
     foreach ($ids as $p => $x) { $sz = $x === 'phase' ? AL_phasenSzene($raeume[0]) : $x; if ($sz !== '') $liste[$p] = $sz; }
-    if (!$liste) return 'nacheinander: keine Szene für die aktuelle Phase';
+    if (!$liste) return 'nacheinander: keine Szene für die aktuelle Tageszeit';
     $k = $key . '|w'; $s = AL_status(); $st = $s['tasten'][$k] ?? [];
     $abgelaufen = is_numeric($neu) && time() - (int)($st['t'] ?? 0) > (int)$neu;
     $weiter = !$abgelaufen && isset($st['p']) && AL_istAn($raeume, []) && (string)(Szene_Zustand($raeume[0])['aktiv'] ?? '') === (string)($st['sz'] ?? '');
@@ -359,11 +360,11 @@ function AL_melder(string $key, array $c, bool $bewegung, string $name, int $hv)
         if (!empty($st['an']) && (!$immer || AL_melderAn($raeume, $lampen))) { unset($s['melder'][$key]['bis']); AL_status($s); AL_timer(); return 'Bewegung – Licht bleibt an'; }
         if (($m['dunkel'] ?? '') !== '' && $hv && IPS_VariableExists($hv) && GetValue($hv) >= (int)$m['dunkel']) return 'hell genug (' . GetValue($hv) . ' lx)';
         $ph = AL_phase(); $p = AL_melderPhase($m, $ph); $licht = (string)($p['licht'] ?? ''); $phn = AL_phasenName($ph);
-        if ($licht === '' || $licht === 'nichts') return "nichts für Phase {$phn}";
+        if ($licht === '' || $licht === 'nichts') return "nichts für Tageszeit {$phn}";
         if (!$immer && AL_melderAn($raeume, $lampen)) return 'schon an – nichts geändert';   // v17: „Nur der Melder schaltet“ schaltet trotzdem
         foreach ($raeume as $r) if (function_exists('SZ_besuch') && SZ_besuch($r)) return 'Besuch – Melder pausiert';
         if (!$immer) foreach ($raeume as $r) if (Szene_Gesperrt($r)) return 'von Hand geschaltet – Melder pausiert';
-        if ($licht === 'an' && $raeume && !$lampen && AL_phasenSzene($raeume[0]) === '') return "keine Szene für Phase {$phn}";   // v9
+        if ($licht === 'an' && $raeume && !$lampen && AL_phasenSzene($raeume[0]) === '') return "keine Szene für Tageszeit {$phn}";   // v9
         if ($licht === 'an') foreach ($raeume as $r) if (($sz = AL_phasenSzene($r)) !== '') Szene_Anwenden($r, $sz, 'auto');
         elseif (str_starts_with($licht, 'sz:')) foreach ($raeume as $r) Szene_Anwenden($r, substr($licht, 3), 'auto');
         elseif (str_starts_with($licht, 'haus:')) Szene_Haus(substr($licht, 5));
@@ -379,7 +380,7 @@ function AL_melder(string $key, array $c, bool $bewegung, string $name, int $hv)
             foreach ($raeume as $r) SZ_setzeZustand($r, 'manuell', null);   // eigenes Licht: keine Szene, keine Sperre
         }
         $s = AL_status(); $s['melder'][$key] = ['an' => time(), 'n' => $name, 'raeume' => $raeume, 'lampen' => AL_alleLampen($raeume, $lampen)]; AL_status($s);
-        return 'an (' . ($licht === 'eigen' ? 'eigenes Licht' : $licht) . ", Phase {$phn})";
+        return 'an (' . ($licht === 'eigen' ? 'feste Helligkeit' : $licht) . ", {$phn})";
     }
     if (empty($st['an'])) return '';
     if (($m['ausEinheit'] ?? 'min') === 'nie') return 'keine Bewegung – bleibt an (nie ausschalten)';

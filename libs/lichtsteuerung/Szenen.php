@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – Szenen v48 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Szenen v49 (Bibliothek des Moduls IPSLight)
+// v49 (Build 47): „Einrichten“ nennt das Rückkehr-Licht „Lampen beim Heimkommen“ (wie die Oberfläche).
 // v48: Nachprüfung lässt Lampen aus, die nach dem geprüften Befehl einen neueren bekommen haben (SZ_neuerBefehl) – vorher „übernimmt Befehle
 //      nicht“ bzw. „reagiert nicht“ + Nachschalten (Lampe ging wieder an!), wenn man kurz nach dem Einschalten wieder ausschaltete.
 // v47: Nachprüfung (SZ_lernen, SZ_kontrolle) liest Hue-Lampen vor jedem Blick frisch von der Bridge (Licht_HueFrisch) statt aus den Variablen
@@ -1817,7 +1818,7 @@ function SZ_sEinrichten(bool $ausfuehren): array
         }
         foreach ($inNeu[$k] ?? [] as $nr) { $loeschen[$nr] = 'neu'; $p('neu', $wo($nr) . ' liegt schon in einem Raum → aus „Neu“ entfernen'); }
     }
-    foreach (['nachtlicht' => 'Nachtlicht', 'ausnahmen' => 'Ausnahmen', 'rueckkehr' => 'Rückkehr-Licht'] as $teil => $titel) {
+    foreach (['nachtlicht' => 'Nachtlicht', 'ausnahmen' => 'Ausnahmen', 'rueckkehr' => 'Lampen beim Heimkommen'] as $teil => $titel) {
         $l = array_map('intval', (array)($s[$teil] ?? []));
         if (count($l) !== count(array_unique($l))) $p('gruppe', "Lampen stehen doppelt in „{$titel}“ → einmal behalten");
     }

@@ -1,5 +1,6 @@
 <?php
-// Lichtsteuerung – Automatik v1.19 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Automatik v1.20 (Bibliothek des Moduls IPSLight)
+// v1.20 (Build 47): Meldungen sagen „Tageszeit“ statt „Phase“ und „Lampen beim Heimkommen“ statt „Rückkehr-Licht“.
 // v1.19: Sonnenaufgang/-untergang wahlweise aus einer Variable ('sonne' => ['auf' => VarID, 'unter' => VarID], 0 = Standort wie bisher):
 //        Variablen der Standort-Instanz (Dämmerung, Offsets) oder jede andere Integer-Variable mit Unix-Zeit. Fehlt sie, gilt der Standort.
 // v1.18: kein IPS_LogMessage-Rückfall mehr (Store-Regeln).
@@ -363,7 +364,7 @@ function AU_phasenwechsel(string $phase, ?string $alt = null): void
         if ($guteNacht && AU_lichtAn($rid)) { AU_guteNachtRaum($d, $rid); $info[] = $r['name'] . ' Gute Nacht'; }
         elseif ($tpl !== '' && AU_lichtAn($rid)) { Szene_Anwenden($rid, $tpl, 'auto'); $info[] = $r['name']; }
     }
-    AU_log('Phase ' . AU_name($phase, $d) . ($info ? ': ' . implode(', ', $info) : ' – nichts zu tun'));
+    AU_log('Tageszeit ' . AU_name($phase, $d) . ($info ? ': ' . implode(', ', $info) : ' – nichts zu tun'));
 }
 // ================= Rückfall nach der Pause (v1.9) =================
 // Ziel-Szene, wenn der Raum jetzt „zurück“ ginge – sonst null. Nur bei eingeschalteter Automatik, Raum mit Haken „Automatik“
@@ -441,7 +442,7 @@ function AU_anwesenheit(bool $an): void
             Szene_Anwenden($rid, $tpl, 'auto'); $info[] = $r['name'];
         }
         $tn = $tpl !== '' ? (SZ_vorlage($tpl)['name'] ?? $tpl) : '';
-        AU_log('Anwesend (' . $pn . ') – ' . ($tpl === '' ? 'keine Szene für diese Phase – nichts an' : ($info ? "„{$tn}“ in " . implode(', ', $info) : 'kein Raum mit Haken „Beim Heimkommen“ oder Licht schon an')));
+        AU_log('Anwesend (' . $pn . ') – ' . ($tpl === '' ? 'keine Szene für diese Tageszeit – nichts an' : ($info ? "„{$tn}“ in " . implode(', ', $info) : 'kein Raum mit Haken „Beim Heimkommen“ oder Licht schon an')));
         return;
     }
     if ($art !== 'eigen') { AU_log('Anwesend (' . $pn . ') – ' . ($rolle === 'tag' ? 'hell, kein Licht nötig' : 'beim Heimkommen nichts eingestellt')); return; }
@@ -459,7 +460,7 @@ function AU_anwesenheit(bool $an): void
         $st['rk'] = (int)$cfg['aus'] > 0 ? ['bis' => time() + 60 * (int)$cfg['aus'], 'start' => time(), 'lampen' => array_map(fn($x) => $x['bri'] ?? null, $e)] : null;
         AU_status($st);
     }
-    AU_log('Anwesend (' . $pn . ') – Rückkehr-Licht' . ($e ? ': ' . implode(', ', $namen) . ((int)$cfg['aus'] > 0 ? " – aus in {$cfg['aus']} min" : '') : ($cfg['lampen'] ? ': schon an' : ': keine Lampen eingestellt')));
+    AU_log('Anwesend (' . $pn . ') – Lampen beim Heimkommen' . ($e ? ': ' . implode(', ', $namen) . ((int)$cfg['aus'] > 0 ? " – aus in {$cfg['aus']} min" : '') : ($cfg['lampen'] ? ': schon an' : ': keine Lampen eingestellt')));
 }
 // v1.17: Szene beim Heimkommen ('heimSzene'): '' = Szene der Phase, 'nichts', sonst diese Szene
 function AU_heimSzene(array $d, string $phase): string
@@ -505,7 +506,7 @@ function AU_rkAblauf(): void
     }
     if ($e) SZ_ausfuehren($e);
     $st = AU_status(); $st['rk'] = null; AU_status($st);
-    AU_log('Rückkehr-Licht aus' . ($e ? '' : ' – nichts mehr an oder von Hand geändert'));
+    AU_log('Lampen vom Heimkommen aus' . ($e ? '' : ' – nichts mehr an oder von Hand geändert'));
 }
 function Automatik_RueckkehrSpeichern(array $a): array
 {
