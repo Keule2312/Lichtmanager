@@ -1,5 +1,7 @@
 <?php
-// Lichtsteuerung – WebHook v44 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – WebHook v45 (Bibliothek des Moduls IPSLight)
+// v45: Pause nach Handbedienung auch, wenn im dunklen Raum eine einzelne Lampe/Farbe eingeschaltet wird – LW_raumManuell zählt die eben gesendeten
+//      Befehle (die Variablen der Hue-Geräte kommen erst Zehntelsekunden später über den Eventstream; vorher: Raum blieb „Aus“, kein Schloss).
 // v44: Aktion melder_hinzufuegen (Bewegungsmelder aus IP-Symcon); api/variablen liefert auch Kommazahlen (Helligkeit) und den Typ.
 // v43: Zustands-Zeile nennt einen vom Benutzer deaktivierten Eventstream „deaktiviert“.
 // v42: kein IPS_LogMessage-Rückfall mehr (Store-Regeln); Aktion eventstream_anlegen (Eventstream nur per Knopf).
@@ -210,10 +212,11 @@ function LW_soll(array $s): array
 }
 
 // Raum als "von Hand geändert" markieren (Sperre) oder als "aus"
-function LW_raumManuell(int $raum): void
+// v45: $gesendet = [Lampe => an?] der eben gesendeten Befehle – gilt statt des (noch alten) Werts der Variable
+function LW_raumManuell(int $raum, array $gesendet = []): void
 {
     $an = false;
-    foreach (SZ_lampenImRaum($raum) as $id) if (Licht_Get($id)['on']) { $an = true; break; }
+    foreach (SZ_lampenImRaum($raum) as $id) if (isset($gesendet[$id]) ? (bool)$gesendet[$id] : (bool)(Licht_Get($id)['on'] ?? false)) { $an = true; break; }
     SZ_setzeZustand($raum, $an ? 'manuell' : 'aus', $an ? time() + SZ_sperreSek($raum) : null);
 }
 // ================= Vorhersage für die Oberfläche =================
@@ -294,7 +297,7 @@ function LW_ausfuehren(array $a): array
             Licht_Set($id, $soll);
             if (function_exists('LA_sollMelden')) LA_sollMelden([$id => $soll + ['on' => true]]);   // v37
             $t = microtime(true);
-            if ($kat[$id]['raum']) LW_raumManuell($kat[$id]['raum']);
+            if ($kat[$id]['raum']) LW_raumManuell($kat[$id]['raum'], [$id => (bool)($soll['on'] ?? true)]);
             SZ_kontrolle([$id => $soll + ['on' => true]], $t);                    // Befehl übernommen?
             return ['ok' => true, 'fehler' => Licht_Fehler()];
         case 'raum_szene': return Szene_Anwenden($raum, (string)($a['szene'] ?? ''));
@@ -309,7 +312,7 @@ function LW_ausfuehren(array $a): array
                 if (in_array('dimmen', $kat[$id]['caps']) || $kat[$id]['typ'] === 'kanal') { Licht_Set($id, ['on' => true, 'bri' => $bri]); $gesetzt[$id] = ['on' => true, 'bri' => $bri]; }
             }
             $t = microtime(true);
-            LW_raumManuell($raum);
+            LW_raumManuell($raum, array_map(fn() => true, $gesetzt));
             SZ_kontrolle($gesetzt, $t);
             return ['ok' => true, 'fehler' => Licht_Fehler()];
         case 'raum_farbe':
@@ -322,7 +325,7 @@ function LW_ausfuehren(array $a): array
             $eintraege = [];
             foreach (SZ_lampenImRaum($raum) as $id) $eintraege[$id] = !in_array($id, $ziel, true) ? ['mode' => 'keep'] : ($farbe === 'weiss' ? LW_weissEintrag($id) : ['mode' => 'on', 'color' => strtoupper($farbe)]);
             SZ_ausfuehren($eintraege);                                           // nutzt die Hue-Gruppe, wenn möglich
-            LW_raumManuell($raum);
+            LW_raumManuell($raum, array_fill_keys($ziel, true));
             return ['ok' => true, 'fehler' => Licht_Fehler()];
         case 'hausszene':  return Szene_HausszeneAnwenden((string)($a['id'] ?? ''));
         case 'hausszene_speichern':
