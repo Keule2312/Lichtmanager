@@ -1,5 +1,5 @@
 <?php
-// Lichtsteuerung – Oberfläche v72
+// Lichtsteuerung – Oberfläche v73
 // Enthält die HTML-Oberfläche (gebaut aus symcon/oberflaeche/app.html). Liefert den Text an den WebHook.
 
 return <<<'LSHTML'
@@ -468,6 +468,12 @@ td.na{color:var(--faint)}
 .rv-rb{padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
 .rv-lz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .rv-lz > span{flex:1;min-width:140px}.rv-lz select{font-size:12px;padding:5px 8px}
+/* v73: Bereich „Timer“ */
+.tm-raum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 0;border-top:1px solid var(--line)}
+.tm-raum > b{flex:0 0 120px;font-size:14px;font-weight:600}
+.tm-raum .au-feld select{min-width:0}.tm-zeit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.tm-zeit select{width:5.5em}
+.tm-raum .tm-weg{margin-left:auto}
+@media (max-width:520px){.tm-raum > b{flex-basis:100%}}
 /* v72: Bereich „Lampen“ */
 .lp-such{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:13px}
 .lp-raum{font-size:12px;font-weight:600;color:var(--muted);padding:10px 0 2px;display:flex;gap:6px;align-items:baseline}.lp-raum small{font-weight:400}
@@ -1212,6 +1218,9 @@ const HILFE = {
   melderHinzu: 'Hast du Bewegungsmelder von Shelly, Homematic oder anderen Herstellern in IP-Symcon? Wähle hier den Wert, der „Bewegung“ meldet – wenn vorhanden auch den für die Helligkeit. Danach steht der Melder oben bei „Bewegungsmelder“, und du belegst ihn genauso wie einen Hue-Melder. An den Werten in IP-Symcon ändert die Lichtsteuerung nichts.',
   nachtlicht: 'Diese Lampen bleiben bei „Gute Nacht“ schwach an, damit man nachts den Weg findet – zum Beispiel im Flur oder Bad. Auch Szenen mit „Nur Nachtlicht-Lampen einschalten“ nutzen sie. Wählst du in einem Raum keine, nimmt die Lichtsteuerung dort die erste Lampe, die sich dimmen lässt.',
   ausnahmen: 'Diese Lampen bleiben immer an, wenn alles ausgeschaltet wird – bei „Alles aus“, „Gute Nacht“ und wenn niemand mehr zu Hause ist. Zum Beispiel das Aquarium oder eine Außenlampe mit eigener Zeitschaltung.',
+  timer: 'Ist jemand bei Licht eingeschlafen oder hat vergessen, es auszumachen? Ein Timer macht das Licht in einem Raum nach einer Weile von selbst dunkler oder aus. Die Zeit beginnt, sobald das Licht angeht oder zuletzt verstellt wird – egal ob per Schalter, App oder Wandschalter.<br>Beispiel: Im Kinderzimmer brennt nachts das volle Licht – nach 30 Minuten wird es langsam auf Nachtlicht gedimmt. Ist im Raum „Besuch“ an, passiert nichts.',
+  timerWas: '<b>auf Nachtlicht dimmen:</b> Das Licht wird schwach und warm, wie bei „Gute Nacht“. Hast du im Raum Nachtlicht-Lampen festgelegt, bleiben nur die an, die anderen gehen aus.<br><b>ausschalten:</b> Alle Lampen im Raum gehen aus.<br>Hue-Lampen werden dabei langsam dunkler (etwa eine halbe Minute), damit niemand davon aufwacht.',
+  timerGilt: 'Wann der Timer aufpasst.<br><b>nachts:</b> während der Tageszeit „Nacht“ aus der Automatik – verschiebt sich mit deinen Zeiten, zum Beispiel am Wochenende.<br><b>immer:</b> rund um die Uhr, gut für Keller oder Abstellraum.<br><b>von … bis …:</b> feste Uhrzeiten, auch über Mitternacht.<br>Brennt das Licht schon vorher, zählt die Zeit erst ab Beginn.',
   akzent: 'Übernimmt die Farbe deiner IP-Symcon-Oberfläche, damit alles zusammenpasst. Das klappt nur, wenn du die Lichtsteuerung in der Kachel-Ansicht von IP-Symcon öffnest – nicht im normalen Browser.'
 };
 const hiId = (k, n) => n === undefined || n === '' ? k : k + '|' + n;
@@ -1315,6 +1324,29 @@ function karteAutomatik(){
           <div class="au-feld"><span>Ruhe nach Bedienung von Hand${hi('pause', r.id)}</span><div class="au-pause"><select data-act="b-sperre" data-raum="${r.id}" aria-label="Ruhe nach Bedienung von Hand ${esc(r.name)}">${[15, 30, 60, 120, 240].map(w => `<option value="${w}" ${w === e.sperre ? 'selected' : ''}>${w < 60 ? w + ' min' : w / 60 + ' h'}</option>`).join('')}</select>
             <select data-act="b-rueck" data-raum="${r.id}" aria-label="Danach ${esc(r.name)}"><option value="0" ${e.rueck ? '' : 'selected'}>so lassen</option><option value="1" ${e.rueck ? 'selected' : ''}>zurück zur Automatik</option></select></div></div>${hb('raumAuto', r.id)}${hb('selbst', r.id)}${hb('pause', r.id)}</div>`; }).join('')}</div></div>
   </div>`;
+}
+/* ================= Timer (v73) ================= */
+const TM_NACH = [[15,'15 min'],[30,'30 min'],[60,'1 h'],[120,'2 h'],[240,'4 h']];
+const TM_UHR = Array.from({length: 48}, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+const tmRaeume = () => { const T = (vw && vw.automatik && vw.automatik.timer) || {}; return data.raeume.filter(r => T[r.id]); };
+function karteTimer(){
+  const a = vw && vw.automatik; if (!a) return `<div class="card" id="k-timer"><h3>Timer</h3><p>Lade …</p></div>`;
+  const T = a.timer || {};
+  const sel = (r, f, o, w, lbl) => `<select data-act="ti-feld" data-raum="${r.id}" data-feld="${f}" aria-label="${lbl} ${esc(r.name)}">${o.map(([k, t]) => `<option value="${k}" ${String(k) === String(w) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const uhr = TM_UHR.map(u => [u, u]);
+  const zeile = r => { const t = T[r.id];
+    const zeit = [t.von, t.bis].some(u => !TM_UHR.includes(u)) ? [...new Set([...TM_UHR, t.von, t.bis])].sort().map(u => [u, u]) : uhr;
+    return `<div class="tm-raum"><b>${esc(r.name)}</b>
+      <div class="au-feld"><span>Wenn Licht länger brennt als</span>${sel(r, 'nach', TM_NACH, t.nach, 'Dauer')}</div>
+      <div class="au-feld"><span>dann${hi('timerWas', r.id)}</span>${sel(r, 'was', [['nacht','auf Nachtlicht dimmen'],['aus','ausschalten']], t.was, 'Dann')}</div>
+      <div class="au-feld"><span>Gilt${hi('timerGilt', r.id)}</span>${sel(r, 'gilt', [['nacht','nachts'],['immer','immer'],['zeit','von … bis …']], t.gilt, 'Gilt')}
+        ${t.gilt === 'zeit' ? `<span class="tm-zeit">${sel(r, 'von', zeit, t.von, 'Von')} bis ${sel(r, 'bis', zeit, t.bis, 'Bis')}</span>` : ''}</div>
+      <button class="btn sm tm-weg" data-act="ti-weg" data-raum="${r.id}">Entfernen</button>${hb('timerWas', r.id)}${hb('timerGilt', r.id)}</div>`; };
+  const mit = tmRaeume(), ohne = data.raeume.filter(r => !T[r.id]);
+  return `<div class="card" id="k-timer"><h3>Timer</h3>
+    <div class="sec"><div class="label">Licht brennt zu lange${hi('timer')}</div>${hb('timer')}
+      ${mit.length ? mit.map(zeile).join('') : '<p class="hint" style="margin:6px 0 0">Noch kein Timer.</p>'}
+      ${ohne.length ? `<div class="tm-raum"><div class="au-feld"><span>Timer für</span><select data-act="ti-neu" aria-label="Timer für Raum"><option value="">Raum wählen …</option>${ohne.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div></div>` : ''}</div></div>`;
 }
 /* ================= Schalter & Sensoren (nur Anzeige) ================= */
 // Zeitpunkt (Unix-Sekunden) als kurzer Text: gerade eben / vor 5 Min. / heute 07:12 / gestern 22:41 / 12.11.
@@ -1714,6 +1746,7 @@ function verwaltung(){
     ${klapp(karteMeldungen(), vw ? (vw.auff.length ? `<span class="probl">${n(vw.auff.length, 'Punkt', 'Punkte')} zu tun</span>` : '<span class="ok">alles in Ordnung</span>') + ((vw.meldungen || []).length ? ` · Verlauf ${vw.meldungen.length}` : '') : '')}
     ${klapp(karteSzenen(), `${n(data.vorlagen.length, 'Szene', 'Szenen')} · ${data.vorlagen.filter(v => v.haus).length} als Hausszene`)}
     ${klapp(karteAutomatik(), a ? (a.aktiv ? `an · jetzt ${esc(a.phase)}` : 'aus') : '')}
+    ${klapp(karteTimer(), (() => { const M = tmRaeume(); return M.length ? `${M.length} ${M.length === 1 ? 'Raum' : 'Räume'} · ${M.map(r => esc(r.name)).join(', ')}` : 'noch keiner'; })())}
     ${klapp(karteGeraete(), vw && vw.geraete && vw.geraete.length ? (() => { const G = vw.geraete, sch = G.filter(g => g.art === 'schalter').length, w = G.filter(g => g.batterieLeer || (g.batterie != null && g.batterie < 20)).length, o = G.filter(g => g.verbunden === false).length;
         return `${n(sch, 'Schalter', 'Schalter')} · ${n(G.length - sch, 'Melder', 'Melder')}${w ? ` · <span class="warn">${n(w, 'Batterie schwach', 'Batterien schwach')}</span>` : ''}${o ? ` · <span class="probl">${o} ohne Verbindung</span>` : ''}`; })() : '')}
     ${klapp(karteGruppen(), vw ? `${n(vw.nacht.length, 'Nachtlicht-Lampe', 'Nachtlicht-Lampen')} · ${n(vw.ausnahmen.length, 'Ausnahme', 'Ausnahmen')}` : '')}
@@ -2165,6 +2198,7 @@ document.addEventListener('click', async e => {
   if (el.tagName === 'A') e.preventDefault();
   if (/^fk-/.test(a)) { fkKlick(el, a); return; }
   if (/^(e|v)-/.test(a)) { editorKlick(el, a); return; }
+  if (a === 'ti-weg') { await sofort({typ:'auto_einstellung', werte: {timer_raum: +el.dataset.raum, timer: null}}, 'Timer entfernt'); render(); return; }
   if (/^(m|g|er|ts|mh|a|rv|ph)-/.test(a)) { verwaltungKlick(el, a); return; }
   if (/^bs-/.test(a)) { bridgeKlick(el, a); return; }
   if (/^bv-/.test(a)) { bvKlick(el, a); return; }
@@ -2341,6 +2375,14 @@ document.addEventListener('change', e => {
       if (!av.liste) { api('variablen').then(r => { av.liste = (r && r.variablen) || []; render(); const i = document.querySelector('[data-act=sz-suche]'); if (i) i.focus(); }).catch(e => { av.liste = []; toast(fehlerText(e)); render(); }); }
       return; }
     sz.offen = ''; sofort({typ:'auto_einstellung', werte: {['sonne_' + k]: +el.value}}, 'Gespeichert').then(() => ladenVerwaltung()).then(() => render());
+    return;
+  }
+  // v73: Timer
+  if (a === 'ti-feld' || a === 'ti-neu') {
+    if (a === 'ti-neu' && !el.value) return;
+    const rid = +(a === 'ti-neu' ? el.value : el.dataset.raum), f = el.dataset.feld;
+    const t = a === 'ti-neu' ? {} : {[f]: f === 'nach' ? +el.value : el.value};
+    sofort({typ:'auto_einstellung', werte: {timer_raum: rid, timer: t}}, a === 'ti-neu' ? `Timer für „${(raum(rid) || {}).name || ''}“ angelegt` : 'Gespeichert').then(() => render());
     return;
   }
   // Automatik

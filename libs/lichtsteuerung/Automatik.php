@@ -1,5 +1,9 @@
 <?php
-// Lichtsteuerung – Automatik v1.20 (Bibliothek des Moduls IPSLight)
+// Lichtsteuerung – Automatik v1.21 (Bibliothek des Moduls IPSLight)
+// v1.21 (Build 51): Timer je Raum ('timer' => [Raum => [nach (min), was (nacht|aus), gilt (nacht|immer|zeit), von, bis]]).
+//        Im Minuten-Takt: brennt im Raum Licht und hat sich seit „nach“ Minuten nichts geändert (innerhalb der Gültigkeit,
+//        nicht bei Besuch), wird es langsam (30 s) auf Nachtlicht gedimmt bzw. ausgeschaltet. Egal, wie es eingeschaltet wurde.
+//        Zustand je Raum in LS_AutoStatus['timer'] (fp = Lampen an + Helligkeit, seit, fertig, eigen = Zeit des eigenen Befehls).
 // v1.20 (Build 47): Meldungen sagen „Tageszeit“ statt „Phase“ und „Lampen beim Heimkommen“ statt „Rückkehr-Licht“.
 // v1.19: Sonnenaufgang/-untergang wahlweise aus einer Variable ('sonne' => ['auf' => VarID, 'unter' => VarID], 0 = Standort wie bisher):
 //        Variablen der Standort-Instanz (Dämmerung, Offsets) oder jede andere Integer-Variable mit Unix-Zeit. Fehlt sie, gilt der Standort.
@@ -34,7 +38,9 @@ function AU_standard(): array
             // v1.17: eigene Phasen, Namen der Grundphasen, Szene beim Heimkommen je Phase
             'eigene' => [], 'namen' => [], 'heimSzene' => [],
             // v1.19: Sonnenzeiten aus Variable (0 = Standort)
-            'sonne' => ['auf' => 0, 'unter' => 0]];
+            'sonne' => ['auf' => 0, 'unter' => 0],
+            // v1.21: Timer je Raum
+            'timer' => []];
 }
 function AU_daten(?array $neu = null): array
 {
@@ -50,7 +56,7 @@ function AU_daten(?array $neu = null): array
     }
     if (!is_array($d['raeume'])) $d['raeume'] = [];
     if (!is_array($d['we'])) $d['we'] = [];
-    foreach (['eigene', 'namen', 'heimSzene'] as $k) if (!is_array($d[$k])) $d[$k] = [];
+    foreach (['eigene', 'namen', 'heimSzene', 'timer'] as $k) if (!is_array($d[$k])) $d[$k] = [];
     $d['sonne'] = ['auf' => (int)(((array)$d['sonne'])['auf'] ?? 0), 'unter' => (int)(((array)$d['sonne'])['unter'] ?? 0)];
     return $d;
 }
@@ -578,12 +584,98 @@ function AU_guteNachtAblauf(): void
     $st = AU_status(); $st['gnBis'] = null; $st['gnLampen'] = []; AU_status($st);
     AU_log('Gute Nacht – Nachtlicht aus');
 }
+// ================= Timer (v1.21) =================
+const AU_TIMER_NACH = [15, 30, 60, 120, 240];
+const AU_TIMER_UEBERGANG = 30000;                                        // ms – langsam, damit es nicht weckt
+// Prüft und vervollständigt einen Timer-Eintrag; null = ungültig
+function AU_timerCfg($x): ?array
+{
+    $x = (array)$x;
+    $uhr = fn($z) => preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', (string)$z) === 1;
+    $c = ['nach' => (int)($x['nach'] ?? 30), 'was' => (string)($x['was'] ?? 'nacht'), 'gilt' => (string)($x['gilt'] ?? 'nacht'),
+          'von' => (string)($x['von'] ?? '22:00'), 'bis' => (string)($x['bis'] ?? '06:30')];
+    if (!in_array($c['nach'], AU_TIMER_NACH, true) || !in_array($c['was'], ['nacht', 'aus'], true)
+        || !in_array($c['gilt'], ['nacht', 'immer', 'zeit'], true) || !$uhr($c['von']) || !$uhr($c['bis'])) return null;
+    return $c;
+}
+// Gilt der Timer gerade? $rolle = Grundphase jetzt (morgen|tag|abend|nacht)
+function AU_timerGilt(array $c, string $rolle, int $t): bool
+{
+    if ($c['gilt'] === 'immer') return true;
+    if ($c['gilt'] === 'nacht') return $rolle === 'nacht';
+    $m = (int)date('G', $t) * 60 + (int)date('i', $t);
+    $von = AU_minuten($c['von']); $bis = AU_minuten($c['bis']);
+    if ($von === $bis) return true;
+    return $von < $bis ? ($m >= $von && $m < $bis) : ($m >= $von || $m < $bis);   // über Mitternacht
+}
+// Ein Schritt für einen Raum. $an = [Lampe => Helligkeit] der brennenden Lampen.
+// Rückgabe [neuer Zustand (null = vergessen), auslösen?]
+function AU_timerSchritt(array $c, array $st, array $an, bool $gilt, bool $besuch, int $t): array
+{
+    if (!$an) return [null, false];                                       // Raum ist aus: von vorn
+    ksort($an);
+    $fp = json_encode(array_map(fn($b) => (int)round($b / 5), $an));
+    if (($st['fp'] ?? null) !== $fp) {
+        $eigen = !empty($st['eigen']) && $t - (int)$st['eigen'] < 180;    // Änderung durch den eigenen Befehl (Übergang läuft)
+        $st = $eigen ? array_merge($st, ['fp' => $fp]) : ['fp' => $fp, 'seit' => $t, 'fertig' => false];
+    }
+    if (!empty($st['fertig'])) return [$st, false];
+    if (!$gilt || $besuch) { $st['seit'] = $t; return [$st, false]; }    // die Zeit zählt erst, wenn der Timer gilt
+    if ($t - (int)($st['seit'] ?? $t) < 60 * $c['nach']) return [$st, false];
+    $st['fertig'] = true; $st['eigen'] = $t;
+    return [$st, true];
+}
+// Einträge für „auf Nachtlicht dimmen“ bzw. „ausschalten“; null = nichts zu tun (schon so dunkel)
+function AU_timerEintraege(int $rid, string $was, array $an): ?array
+{
+    $lampen = SZ_lampenImRaum($rid);
+    if ($was === 'aus') { $e = []; foreach (array_keys($an) as $id) $e[$id] = ['mode' => 'off']; return $e; }
+    $t = SZ_vorlage('t-nacht'); $bri = (int)($t['bri'] ?? 5); $ct = (int)($t['ct'] ?? 2200);
+    $nl = array_values(array_intersect($lampen, Szene_Nachtlichter())); $ausn = Szene_Ausnahmen();
+    $schon = true;                                                         // brennen nur noch Nachtlichter, höchstens so hell?
+    foreach ($an as $id => $b) if (($nl && !in_array($id, $nl, true)) || $b > $bri + 2) $schon = false;
+    if ($schon) return null;
+    $e = [];
+    foreach ($lampen as $id) {
+        if ($nl ? in_array($id, $nl, true) : isset($an[$id])) $e[$id] = ['mode' => 'on', 'bri' => $bri, 'ct' => $ct];
+        elseif (in_array($id, $ausn, true)) $e[$id] = ['mode' => 'keep'];
+        elseif (isset($an[$id])) $e[$id] = ['mode' => 'off'];
+    }
+    return $e;
+}
+function AU_timerTakt(array $d): void
+{
+    $st = AU_status(); $alt = $st['timer'] ?? []; $neu = [];
+    if (!$d['timer'] && !$alt) return;
+    $rolle = Automatik_Phase()['rolle']; $t = time(); $raeume = Szene_Raeume(); $z = SZ_zustand();
+    foreach ($d['timer'] as $rid => $x) {
+        $rid = (int)$rid; $c = AU_timerCfg($x);
+        if (!$c || !isset($raeume[$rid])) continue;
+        $an = [];
+        foreach (SZ_lampenImRaum($rid) as $id) { $g = Licht_Get($id); if (!empty($g['on'])) $an[$id] = (int)($g['bri'] ?? 100); }
+        [$s, $los] = AU_timerSchritt($c, (array)($alt[$rid] ?? $alt[(string)$rid] ?? []), $an, AU_timerGilt($c, $rolle, $t), !empty($z[$rid]['besuch']), $t);
+        if ($s !== null) $neu[$rid] = $s;
+        if (!$los) continue;
+        $e = AU_timerEintraege($rid, $c['was'], $an);
+        if ($e === null) continue;                                         // leuchtet schon nur als Nachtlicht
+        $GLOBALS['LS_UEBERGANG_MS'] = AU_TIMER_UEBERGANG;
+        $GLOBALS['SZ_HINTERGRUND'] = function (array $p) {};               // keine Nachprüfung (Übergang dauert 30 s)
+        try { SZ_ausfuehren($e); } finally { unset($GLOBALS['LS_UEBERGANG_MS'], $GLOBALS['SZ_HINTERGRUND']); }
+        $nachtAn = array_keys(array_filter($e, fn($v) => $v['mode'] === 'on'));
+        SZ_setzeZustand($rid, $nachtAn ? 't-nacht' : 'aus', null);
+        $dauer = $c['nach'] < 60 ? $c['nach'] . ' min' : ($c['nach'] / 60) . ' h';
+        AU_log('Timer: ' . $raeume[$rid]['name'] . " – Licht brannte {$dauer}, " . ($c['was'] === 'aus' ? 'ausgeschaltet' : 'auf Nachtlicht gedimmt'));
+    }
+    $st = AU_status(); $st['timer'] = (object)$neu; AU_status($st);
+}
+
 // Minuten-Takt
 function Automatik_Takt(): void
 {
     $d = AU_daten();
     AU_guteNachtAblauf();
     AU_rkAblauf();
+    AU_timerTakt($d);
     if ($d['aktiv']) AU_rueckfall($d);                                     // Pause abgelaufen → zurück zur Szene (je Raum einstellbar)
     $ph = Automatik_Phase()['phase'];
     $st = AU_status();
@@ -633,6 +725,7 @@ function Automatik_Einstellungen(): array
             'phasen' => array_map(fn($k, $p) => ['k' => (string)$k, 'n' => $p['n'], 'zu' => $p['zu'], 'eigen' => $p['eigen'], 'zeit' => $p['zeit'] ?? null], array_keys(AU_phasen($d)), AU_phasen($d)),
             'leiste' => AU_leiste($d),
             'heimSzene' => (object)$d['heimSzene'],
+            'timer' => (object)array_filter(array_map('AU_timerCfg', $d['timer'])),
             'laeuft' => LA_dienst('automatikLaeuft'),
             'rueckkehr' => array_map(fn($v) => ['lampen' => (object)$v['lampen'], 'aus' => $v['aus']], AU_rkConfig($d))];
 }
@@ -727,6 +820,16 @@ function Automatik_EinstellungSetzen(array $w): array
             $o['einschalten'] = in_array($w['wert'], ['abends', 'beide'], true);
         } else $o[$w['feld']] = !empty($w['wert']);
         $d['raeume'][$rid] = $o;
+    }
+    if (isset($w['timer_raum'])) {                                        // v1.21: Timer je Raum anlegen/ändern (Werte) bzw. entfernen (null)
+        $rid = (int)$w['timer_raum'];
+        if (!isset(Szene_Raeume()[$rid])) return ['fehler' => ['Raum unbekannt']];
+        if (($w['timer'] ?? null) === null) unset($d['timer'][$rid], $d['timer'][(string)$rid]);
+        else {
+            $c = AU_timerCfg(array_merge((array)($d['timer'][$rid] ?? []), (array)$w['timer']));
+            if (!$c) return ['fehler' => ['Ungültige Einstellung']];
+            $d['timer'][$rid] = $c;
+        }
     }
     AU_daten($d);
     $e = Automatik_Einrichten();
